@@ -706,14 +706,17 @@ function planSVG(p,r){
   s+=`<line x1="${cx}" y1="${cy-24}" x2="${cx}" y2="${cy-R+30}" stroke="#13242e" stroke-width="2" stroke-dasharray="5 5"/>`;
   s+=`<rect x="${cx-34}" y="${cy-R+6}" width="68" height="24" rx="5" fill="#bfe3ee" stroke="#13242e"/><text x="${cx}" y="${cy-R+23}" text-anchor="middle" font-size="13" fill="#13242e">soggetto</text>`;
   // raggio di sole
-  if(up&&p.sky==='sereno'){s+=`<line x1="${sx}" y1="${sy}" x2="${cx}" y2="${cy}" stroke="#e0a400" stroke-width="3" opacity=".55"/>`;}
+  if(up&&p.sky==='sereno'){s+=r.shadeC?`<line x1="${sx}" y1="${sy}" x2="${(sx+cx)/2}" y2="${(sy+cy)/2}" stroke="#e0a400" stroke-width="3" opacity=".55"/><text x="${(sx+cx)/2}" y="${(sy+cy)/2-8}" text-anchor="middle" font-size="11" fill="#5d6b72">edificio: tela in ombra</text>`:`<line x1="${sx}" y1="${sy}" x2="${cx}" y2="${cy}" stroke="#e0a400" stroke-width="3" opacity=".55"/>`;}
   s+=`<circle cx="${sx}" cy="${sy}" r="15" fill="${up?'#ffc928':'#9aa'}" stroke="#a8551b" stroke-width="1.5"/>`;
   s+=`<text x="${sx}" y="${sy+(sy<cy-R*0.5?32:-22)}" text-anchor="middle" font-size="12" fill="#13242e">sole ${up?Math.round(r.sun0.el)+'° alto':'tramontato'}</text>`;
   // pittore
   s+=`<circle cx="${cx}" cy="${cy+40}" r="13" fill="#5d6b72"/><text x="${cx}" y="${cy+70}" text-anchor="middle" font-size="12" fill="#5d6b72">tu</text>`;
   // scatola: faccia della tela verso il pittore, ruotata di yaw
   s+=`<g transform="translate(${cx} ${cy+6}) rotate(${yaw})"><rect x="-30" y="-4" width="60" height="8" fill="#a8551b"/><rect x="-30" y="4" width="60" height="3.5" fill="#d6127e"/><line x1="0" y1="8" x2="0" y2="24" stroke="#d6127e" stroke-width="2"/><path d="M-4 20 L0 27 L4 20" fill="none" stroke="#d6127e" stroke-width="2"/></g>`;
-  if(yaw){s+=`<text x="${cx+(yaw>0?-48:48)}" y="${cy+12}" text-anchor="middle" font-size="13" font-weight="700" fill="#d6127e">${Math.abs(yaw)}°</text>`;}
+  if(Math.round(yaw)){s+=`<text x="${cx+(yaw>0?-48:48)}" y="${cy+12}" text-anchor="middle" font-size="13" font-weight="700" fill="#d6127e">${Math.abs(Math.round(yaw))}°</text>`;}
+  if(r.time){s+=`<text x="10" y="22" font-size="20" font-weight="800" fill="#13242e">${r.time}</text>`;}
+  if(r.tilt!=null){s+=`<text x="${W-10}" y="22" text-anchor="end" font-size="12" fill="#13242e">coperchio ${r.tilt>0?'indietro '+r.tilt+'°':r.tilt<0?'avanti '+(-r.tilt)+'°':'verticale'}</text>`;}
+  if(r.status){s+=`<rect x="${W-108}" y="30" width="98" height="20" rx="10" fill="${r.status[1]}"/><text x="${W-59}" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${r.status[0]}</text>`;}
   s+=`<text x="10" y="${H-8}" font-size="11" fill="#5d6b72">Vista dall'alto. In magenta la faccia dipinta della tela.</text></svg>`;
   return s;
 }
@@ -755,14 +758,29 @@ function render(p,r,day){
   h+=`<div class="bar">`;st.slice(0,-1).forEach(s=>{h+=`<div style="background:${col(s.stops,s.glint)};${s.mode==='rot'?'background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(255,255,255,.45) 5px 8px)':''}"></div>`;});
   h+=`</div><div class="ticks">`;for(let i=0;i<=p.dur;i++)h+=`<span>${fmt(p.clock+i)}</span>`;h+=`</div><div class="legend">pieno = sight size · a righe = pochade ruotata</div></div>`;
   // pianta: il primo tratto
-  h+=`<div class="card plan"><h2>Come metterla alle ${fmt(p.clock)}</h2>${planSVG(p,{sun0:r.sun0,first:segs[0].cfg})}</div>`;
-  // ombre
-  const iv=key=>{const out=[];let a=null;st.forEach((s,i)=>{if(s[key]&&a==null)a=s.dt;if((!s[key]||i===st.length-1)&&a!=null){out.push([a,s.dt]);a=null;}});return out;};
-  const fm=ivs=>ivs.map(([a,b])=>b-a<0.01?'dalle '+fmt(p.clock+a):'dalle '+fmt(p.clock+a)+' alle '+fmt(p.clock+b)).join(', ');
-  const c=iv('shadeC'),s2=iv('shadeS');
-  h+=`<div class="card"><h2>Ombre degli edifici</h2><p style="margin:0">${p.sky==='coperto'?'Con il cielo coperto non ci sono ombre nette; gli edifici tolgono solo parte del cielo. ':''}<b>Pochade:</b> ${c.length?'all\'ombra '+fm(c):'sempre al sole'}.<br><b>Soggetto:</b> ${s2.length?'all\'ombra '+fm(s2):'sempre al sole'}.</p><p class="note">Altezze da OpenStreetMap; dove mancano, l'ipotesi scelta. Alberi, tende e balconi non ci sono.</p></div>`;
+  h+=`<div class="card plan"><h2>Come cambia durante la sessione</h2><div id="anim"></div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button id="aplay" class="sensor" style="flex:0 0 56px;margin:0;font-size:20px">▶</button><input id="aslider" type="range" min="0" max="${n}" step="0.01" value="0" style="padding:0;min-height:30px;flex:1"></div>
+    <div id="acap" style="margin-top:8px;font-size:15px"></div></div>`;
   h+=`<div class="card"><h2>La luce sul soggetto</h2><p style="margin:0">${r.light}</p></div>`;
   $('#out').innerHTML=h;
+  // animazione: sole e pochade quarto d'ora per quarto d'ora (interpolati)
+  const lerpAng=(a,b,f)=>{let d=((b-a+540)%360)-180;return a+d*f;};
+  function frame(t){
+    t=Math.max(0,Math.min(n,t));const i=Math.min(n-1,Math.floor(t)),f=t-i,A=st[i],B=st[Math.min(n,i+1)];
+    const yawF=Math.min(1,f*4); // la rotazione avviene subito all'inizio del quarto d'ora
+    const sAz=lerpAng(A.sunAz,B.sunAz,f), sEl=A.sunEl+(B.sunEl-A.sunEl)*f, cfg=B.cfg&&A.cfg;
+    const S=f<0.5?A:B, ok=Math.abs(S.stops)<=0.33&&!S.glint;
+    const P0=i>0?st[i-1].cfg:A.cfg, g=Math.min(1,f*3), yaw=P0.yaw+(A.cfg.yaw-P0.yaw)*g; const status=S.mode==='ss'?(ok?['SIGHT SIZE','#2f8f4e']:['SIGHT SIZE ✕','#c8372d']):(ok?['RUOTATA','#1d7fa6']:['RUOTATA ✕','#c8372d']);
+    $('#anim').innerHTML=planSVG(p,{sun0:{az:sAz,el:sEl},first:{yaw},tilt:A.cfg.tilt,time:fmt(p.clock+t*0.25),status,shadeC:S.shadeC});
+    $('#acap').innerHTML=(S.mode==='ss'?'<b>Sight size</b>, pochade parallela al soggetto. ':'<b>Pochade ruotata</b>: '+yawTxt(A.cfg.yaw).toLowerCase()+' ')+tiltTxt(A.cfg.tilt)+' '+(ok?'<span style="color:var(--ok)">Luce giusta.</span>':'<span style="color:var(--bad)">'+lightError(S.stops).replace(/^./,c=>c.toUpperCase())+'.</span>');
+    $('#aslider').value=t;
+  }
+  let playing=false,t0=0,raf=0;
+  function tick(ts){if(!playing)return;if(!t0)t0=ts;const t=+$('#aslider').value+(ts-t0)/700;t0=ts;if(t>=n){frame(n);stop();return;}frame(t);raf=requestAnimationFrame(tick);}
+  function stop(){playing=false;t0=0;$('#aplay').textContent='▶';cancelAnimationFrame(raf);}
+  $('#aplay').onclick=()=>{if(playing){stop();return;}if(+$('#aslider').value>=n)$('#aslider').value=0;playing=true;t0=0;$('#aplay').textContent='❚❚';raf=requestAnimationFrame(tick);};
+  $('#aslider').oninput=()=>{stop();frame(+$('#aslider').value);};
+  frame(0);
 }
 function fmtDur(x){const m=Math.round(x*60);const hh=Math.floor(m/60),mm=m%60;return (hh?hh+' h ':'')+(mm?mm+' min':'').trim();}
 
