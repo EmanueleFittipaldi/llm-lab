@@ -84,8 +84,8 @@ details summary{cursor:pointer;font-weight:600}
   <h2 style="margin-top:20px">In città: gli edifici</h2>
   <div id="citynote" class="note" style="display:none">La mappa 3D degli edifici funziona nella versione sul web: <a href="https://emanuelefittipaldi.github.io/llm-lab/pochade/" target="_blank">apri l'app</a>.</div>
   <div id="cityui">
-  <p class="note" style="margin:0 0 8px">Carica gli edifici attorno a te, poi tocca sulla mappa dove metti il cavalletto e trascina verso il soggetto. Le ombre degli edifici entrano nel calcolo.</p>
-  <button class="sensor geo-only" id="gpsmap">📍 Edifici attorno a me</button>
+  <p class="note" style="margin:0 0 8px">La mappa si apre da sola sulla tua posizione, con il cavalletto dove sei. Per spostarlo tocca "Metti il cavalletto" e trascina verso il soggetto. Gli edifici dei posti già visti restano in memoria.</p>
+  <button class="sensor geo-only" id="gpsmap">📍 Aggiorna: edifici attorno a me</button>
   <div class="row" style="margin-top:8px"><input id="addr" type="search" placeholder="Via, piazza, città" enterkeyhint="search"><button class="sensor" id="addrgo" style="flex:0 0 90px;margin:0">Cerca</button></div>
   <div class="hint" id="citymsg" style="margin-top:6px"></div>
   <div id="mapwrap">
@@ -864,8 +864,9 @@ export function createMap(el, opts) {
   function setMode(m) { state.mode = m; controls.enabled = m !== 'place'; renderer.domElement.style.cursor = m === 'place' ? 'crosshair' : 'grab'; }
   function reset() { state.easel = null; state.subject = null; mk.visible = false; subj.visible = false; arrow.visible = false; if (line) line.visible = false; controls.target.set(0, 0, 0); camera.position.set(0, 330, 60); controls.update(); req(); }
   function setSubjectFromAz(az, dist = 25) { if (!state.easel) return; state.subject = [state.easel[0] + Math.sin(az * D) * dist, state.easel[1] - Math.cos(az * D) * dist]; placeMarkers(); }
+  function placeAt(e, s) { state.easel = e; state.subject = s; placeMarkers(); controls.target.set(e[0], 0, e[1]); camera.position.set(e[0], 260, e[1] + 50); controls.update(); req(); }
   setMode('pan');
-  return { setBuildings, setSun, setMode, reset, state, setSubjectFromAz, render: req, renderer };
+  return { placeAt, setBuildings, setSun, setMode, reset, state, setSubjectFromAz, render: req, renderer };
 }
 
 </script>
@@ -894,44 +895,70 @@ function updateSun() {
   map.setSun(sp.az, sp.el);
 }
 function countInfo(bs) { const n = bs.length, miss = bs.filter(b => b.src === 'ipotesi').length; return n + ' edifici' + (miss ? ', ' + miss + ' senza altezza nei dati' : ', tutti con altezza o piani'); }
-async function load(lat, lon, label) {
+const KEEP = ['building', 'building:part', 'height', 'building:levels', 'roof:levels', 'min_height', 'building:min_level'];
+const r6 = v => Math.round(v * 1e6) / 1e6;
+function compact(json) {
+  const g = a => a.map(q => ({ lat: r6(q.lat), lon: r6(q.lon) }));
+  return { elements: (json.elements || []).map(e => { const t = {}; for (const k of KEEP) if (e.tags && e.tags[k] != null) t[k] = e.tags[k];
+    return e.type === 'way' ? { type: 'way', tags: t, geometry: g(e.geometry || []) } : { type: e.type, tags: t, members: (e.members || []).filter(m => m.role === 'outer' && m.geometry).map(m => ({ role: 'outer', geometry: g(m.geometry) })) }; }) };
+}
+function cacheGet() { try { return JSON.parse(localStorage.getItem('pochade_cache') || '[]'); } catch (e) { return []; } }
+function cachePut(entry) { let c = cacheGet().filter(x => dist(x.lat, x.lon, entry.lat, entry.lon) > 50); c.unshift(entry);
+  while (c.length) { try { localStorage.setItem('pochade_cache', JSON.stringify(c.slice(0, 4))); return; } catch (e) { c = c.slice(0, Math.max(1, Math.min(c.length, 4) - 1)); if (c.length === 1) { try { localStorage.setItem('pochade_cache', JSON.stringify(c)); } catch (x) {} return; } } } }
+function dist(a, b, c, d) { const k = 111320; return Math.hypot((b - d) * k * Math.cos(a * Math.PI / 180), (a - c) * 110540); }
+async function ensureMap() {
+  if (map) return map;
+  const { createMap } = await import(window.__mapURL);
+  map = createMap($('#map'), { onView: a => { $('#north').style.transform = `rotate(${a}rad)`; }, currentAz: () => +$('#az').value || 0, onPlace: placed });
+  return map;
+}
+function placed(e, s) {
+  const C = window.CITYSTATE; C.easel = e; C.subject = s;
+  const az = Math.round(((Math.atan2(s[0] - e[0], -(s[1] - e[1])) * 180 / Math.PI) + 360) % 360);
+  $('#az').value = az; try { localStorage.setItem('pochade_az', az); } catch (x) {}
+  const dd = Math.round(Math.hypot(s[0] - e[0], s[1] - e[1]));
+  $('#maptip').textContent = `Cavalletto qui. Guardi verso ${az}°, soggetto a ${dd} m. Per spostarlo: "Metti il cavalletto" e trascina.`;
+  window.__cityChanged();
+}
+async function show(lat0, lon0, json, label, here) {
+  const bs = CITY.parse(json, lat0, lon0, +$('#defh').value);
+  window.CITYSTATE = { lat0, lon0, json, bs, easel: null, subject: null };
+  $('#mapwrap').style.display = 'block';
+  await ensureMap(); map.reset(); map.setBuildings(bs); updateSun();
+  if (here) { // cavalletto dove sei, soggetto a 25 m nella direzione scelta
+    const e = CITY.toLocal(lat0, lon0)(here[0], here[1]), az = (+$('#az').value || 0) * Math.PI / 180;
+    const s = [e[0] + Math.sin(az) * 25, e[1] - Math.cos(az) * 25]; map.placeAt(e, s); placed(e, s);
+  } else $('#maptip').textContent = 'Scegli "Metti il cavalletto", tocca il punto e trascina verso il soggetto.';
+  msg((label ? label + ': ' : '') + countInfo(bs) + '.');
+  window.__cityChanged();
+}
+async function load(lat, lon, label, here) {
+  const near = cacheGet().find(x => dist(x.lat, x.lon, lat, lon) < 150);
+  if (near) { await show(near.lat, near.lon, near.json, label + ' (edifici già in memoria)', here); return; }
   msg('Scarico gli edifici da OpenStreetMap…');
   try {
-    const json = await CITY.fetchBuildings(lat, lon, 300);
-    const bs = CITY.parse(json, lat, lon, +$('#defh').value);
-    window.CITYSTATE = { lat0: lat, lon0: lon, json, bs, easel: null, subject: null };
-    $('#mapwrap').style.display = 'block';
-    if (!map) {
-      const { createMap } = await import(window.__mapURL);
-      map = createMap($('#map'), {
-        onView: a => { $('#north').style.transform = `rotate(${a}rad)`; },
-        currentAz: () => +$('#az').value || 0,
-        onPlace: (e, s) => {
-          const C = window.CITYSTATE; C.easel = e; C.subject = s;
-          const az = Math.round(((Math.atan2(s[0] - e[0], -(s[1] - e[1])) * 180 / Math.PI) + 360) % 360);
-          $('#az').value = az; try { localStorage.setItem('pochade_az', az); } catch (x) {}
-          const dist = Math.round(Math.hypot(s[0] - e[0], s[1] - e[1]));
-          $('#maptip').textContent = `Cavalletto messo. Guardi verso ${az}°, soggetto a ${dist} m.`;
-          window.__cityChanged();
-        }
-      });
-    } else map.reset();
-    map.setBuildings(bs); updateSun();
-    $('#maptip').textContent = 'Scegli "Metti il cavalletto", tocca il punto e trascina verso il soggetto.';
-    msg((label ? label + ': ' : '') + countInfo(bs) + '.');
-    window.__cityChanged();
-  } catch (e) { msg('Non riesco a scaricare gli edifici (' + e.message + '). Riprova tra poco.'); }
+    const json = compact(await CITY.fetchBuildings(lat, lon, 300));
+    cachePut({ lat, lon, t: Date.now(), json });
+    await show(lat, lon, json, label, here);
+  } catch (e) { msg('Non riesco a scaricare gli edifici (' + e.message + '). Riprova con "Edifici attorno a me".'); }
 }
 window.__loadCity = load;
-$('#gpsmap').onclick = () => {
-  if (!navigator.geolocation) { msg('Posizione non disponibile.'); return; }
-  msg('Cerco la posizione…');
-  navigator.geolocation.getCurrentPosition(pos => load(pos.coords.latitude, pos.coords.longitude, 'Qui'),
-    err => msg('Posizione non disponibile (' + (err.code === 1 ? 'permesso negato' : err.message) + ').'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
-};
+function locate(auto) {
+  if (!navigator.geolocation) { msg('Posizione non disponibile: cerca un indirizzo.'); return; }
+  msg('Cerco la tua posizione…');
+  navigator.geolocation.getCurrentPosition(pos => { const la = pos.coords.latitude, lo = pos.coords.longitude; load(la, lo, 'Qui', [la, lo]); },
+    err => msg((auto ? '' : '') + 'Posizione non disponibile (' + (err.code === 1 ? 'permesso negato: Impostazioni › Privacy › Localizzazione › Siti web di Safari' : err.message) + '). Puoi cercare un indirizzo.'),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 120000 });
+}
+$('#gpsmap').onclick = () => locate(false);
+// all'apertura: subito l'ultimo posto in memoria, poi la posizione vera
+if (!inClaude) {
+  const last = cacheGet()[0];
+  (last ? show(last.lat, last.lon, last.json, 'Ultimo posto') : Promise.resolve()).catch(() => {}).finally(() => locate(true));
+}
 async function search() {
   const t = $('#addr').value.trim(); if (!t) return; msg('Cerco…');
-  try { const r = await CITY.geocode(t); if (!r) { msg('Indirizzo non trovato.'); return; } load(r.lat, r.lon, r.name.split(',').slice(0, 2).join(',')); }
+  try { const r = await CITY.geocode(t); if (!r) { msg('Indirizzo non trovato.'); return; } load(r.lat, r.lon, r.name.split(',').slice(0, 2).join(','), null); }
   catch (e) { msg('Ricerca non riuscita (' + e.message + ').'); }
 }
 $('#addrgo').onclick = search; $('#addr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
