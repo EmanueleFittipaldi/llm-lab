@@ -68,12 +68,24 @@ details summary{cursor:pointer;font-weight:600}
 <body>
 <main>
 <h1>Pochade sul campo</h1>
-<p class="sub">Dove mettere la scatola rispetto al sole, e per quanto tempo la luce sulla tela resta giusta.</p>
+<p class="sub">Quando dipingere in sight size, e come girare la pochade quando non si può.</p>
 
 <div class="card" id="form">
   <div id="wzhead"><div id="wzdots"></div><div id="wzlabel" class="hint"></div></div>
+  <section class="step" data-title="Quando">
+  <h2>1 · Quando vuoi dipingere</h2>
+  <div class="row">
+    <div><label class="f" for="date">Data</label><input id="date" type="date"></div>
+    <div><label class="f" for="time">Inizio</label><input id="time" type="time"></div>
+  </div>
+  <button class="small" id="now">Adesso</button>
+  <label class="f">Quanto vuoi dipingere</label>
+  <div class="seg" id="dur"><button data-v="1">1 ora</button><button data-v="2" class="on">2 ore</button><button data-v="3">3 ore</button></div>
+
+  </section>
+
   <section class="step" data-title="Dove dipingi">
-  <h2>1 · Dove dipingi</h2>
+  <h2>2 · Dove dipingi</h2>
   <div id="citynote" class="note" style="display:none">La posizione e la mappa degli edifici funzionano nella versione sul web: <a href="https://emanuelefittipaldi.github.io/llm-lab/pochade/" target="_blank">apri l'app</a>.</div>
   <div id="cityui">
   <div class="seg" id="locmode"><button data-v="here" class="on">📍 Dove sono</button><button data-v="search">🔎 Cerca un indirizzo</button></div>
@@ -95,18 +107,6 @@ details summary{cursor:pointer;font-weight:600}
   <input type="hidden" id="az" value="0">
   </section>
 
-  <section class="step" data-title="Quando">
-  <h2>2 · Quando</h2>
-  <div class="row">
-    <div><label class="f" for="date">Data</label><input id="date" type="date"></div>
-    <div><label class="f" for="time">Inizio</label><input id="time" type="time"></div>
-  </div>
-  <button class="small" id="now">Adesso</button>
-  <label class="f">Quanto vuoi dipingere</label>
-  <div class="seg" id="dur"><button data-v="1">1 ora</button><button data-v="2" class="on">2 ore</button><button data-v="3">3 ore</button></div>
-
-  </section>
-
   <section class="step" data-title="Il cielo">
   <h2>3 · Il cielo</h2>
   <div id="skyinfo" class="note" style="margin-bottom:8px">Il meteo arriva quando la posizione è pronta.</div>
@@ -114,11 +114,6 @@ details summary{cursor:pointer;font-weight:600}
 
   </section>
 
-  <section class="step" data-title="Come dipingi">
-  <h2>4 · Come dipingi</h2>
-  <label class="f">Sight size <span class="hint">(tela affiancata al soggetto, senza ruotarla)</span></label>
-  <div class="seg" id="sight"><button data-v="0" class="on">No</button><button data-v="1">Sì</button></div>
-  </section>
   <div class="wznav"><button class="back" id="wzback">← Indietro</button><button class="next" id="wznext">Avanti →</button></div>
   <button class="go" id="go" style="display:none">Posizione del cavalletto</button>
 </div>
@@ -127,13 +122,6 @@ details summary{cursor:pointer;font-weight:600}
 <div id="busy">Calcolo in corso…</div>
 <div id="out"></div>
 
-<div class="card note">
-  <details><summary>Posizione, direzione e meteo</summary>
-  <p>All'apertura l'app chiede la posizione al telefono e mette il cavalletto dove sei. Il soggetto lo segni trascinando sulla mappa, oppure con "Usa la direzione in cui guardi": telefono in piano, parte alta verso il motivo. La bussola del browser può scostarsi di qualche grado dal nord geografico, ininfluente qui.</p>
-  <p>Gli edifici vengono da OpenStreetMap e restano in memoria sul telefono per gli ultimi 4 posti. Il cielo viene dalle previsioni orarie di Open-Meteo (copertura nuvolosa media nelle ore della sessione: sotto il 25% sereno, fino al 70% velato, oltre nuvoloso); puoi sempre cambiarlo.</p></details>
-  <details><summary>Su cosa si basa</summary>
-  <p>Lo stesso modello del laboratorio 3D: posizione reale del sole, cielo sereno o coperto, la tua ombra, ombrelli, riflesso sulla pittura fresca. "Luce giusta" vuol dire che il quadro, rivisto con la luce del soggetto, non esce più chiaro o più scuro di un terzo di stop. Il modello è una stima: la prova della spatola sul posto resta il controllo vero.</p></details>
-</div>
 </main>
 
 <script>
@@ -554,7 +542,62 @@ details summary{cursor:pointer;font-weight:600}
     }
     return out;
   }
-  const api = { plan, dayScan, clockToSolar, solarToClock, isDST, doyOf, relWord, W };
+  // ---------- sight size prima di tutto (pochade parallela al soggetto), niente ombrelli ----------
+  const OK = 0.33;
+  function condOf(p, clockStart) {
+    const doy = doyOf(p.y, p.m, p.d);
+    return { sky: p.sky, lat: p.lat, doy, hour: clockToSolar(p.y, p.m, p.d, clockStart, p.lon), viewAz: p.viewAz, subjectShade: false, horizon: 0, horizonC: p.horizonC, horizonS: p.horizonS };
+  }
+  const evalc = (cond, cfg, dt, viewAz) => M.evaluate(cond, cfg, { w: W, wc: W, dt, viewAz });
+  function ssBest(cond, dt, viewAz, tilts = [-10, -5, 0, 5, 10, 15, 20, 25]) {
+    let b = null; for (const tilt of tilts) { const cfg = { yaw: 0, tilt, umbrella: 'nessuno' }, R = evalc(cond, cfg, dt, viewAz), q = quality(R); if (!b || q < b.q) b = { cfg, R, q }; } return b;
+  }
+  function rotBest(cond, dt, viewAz, prefer) {
+    let b = null;
+    for (let yaw = -60; yaw <= 60; yaw += 10) for (let tilt = -15; tilt <= 25; tilt += 5) {
+      const cfg = { yaw, tilt, umbrella: 'nessuno' }, R = evalc(cond, cfg, dt, viewAz);
+      let q = quality(R), k = q; if (prefer) k += (Math.abs(yaw - prefer.yaw) + Math.abs(tilt - prefer.tilt)) / 400; k += Math.abs(yaw) / 2000;
+      if (!b || k < b.k) b = { cfg, R, q, k };
+    }
+    return b;
+  }
+  const hb = (H, R) => H ? R.sun.el > 0 && R.sun.el < H[Math.floor((((R.sun.az % 360) + 360) % 360) / 2) % 180] : false;
+  function schedule(p) {
+    const cond = condOf(p, p.clock), step = 0.25, n = Math.round(p.dur / step), steps = [];
+    let mode = null, cfg = null;
+    for (let i = 0; i <= n; i++) {
+      const dt = i * step;
+      const ss = ssBest(cond, dt, p.viewAz);
+      let pick;
+      if (mode === 'ss' && quality(evalc(cond, cfg, dt, p.viewAz)) <= OK) pick = { mode: 'ss', cfg };
+      else if (ss.q <= OK) pick = { mode: 'ss', cfg: ss.cfg };
+      else if (mode === 'rot' && quality(evalc(cond, cfg, dt, p.viewAz)) <= OK) pick = { mode: 'rot', cfg };
+      else { const rb = rotBest(cond, dt, p.viewAz, mode === 'rot' ? cfg : null); pick = rb.q < ss.q - 0.1 ? { mode: 'rot', cfg: rb.cfg } : { mode: 'ss', cfg: ss.cfg }; }
+      if (i < n) { mode = pick.mode; cfg = pick.cfg; }
+      const R = evalc(cond, pick.cfg, dt, p.viewAz);
+      steps.push({ dt, mode: pick.mode, cfg: { ...pick.cfg }, stops: R.stops, q: quality(R), glint: R.glint, sunOn: R.sunOnCanvas, inc: R.incidence, sunAz: R.sun.az, sunEl: R.sun.el, shadeC: hb(p.horizonC, R), shadeS: p.horizonS ? (R.sun.el <= 0 || hb(p.horizonS, R)) : false });
+    }
+    const segs = [];
+    for (let i = 0; i < n; i++) { const s = steps[i], L = segs[segs.length - 1];
+      if (L && L.mode === s.mode && L.cfg.yaw === s.cfg.yaw && L.cfg.tilt === s.cfg.tilt && L.ok === (s.q <= OK)) { L.b = s.dt + step; L.worst = Math.max(L.worst, s.q); L.stops.push(s.stops); }
+      else segs.push({ a: s.dt, b: s.dt + step, mode: s.mode, cfg: s.cfg, worst: s.q, stops: [s.stops], ok: s.q <= OK }); }
+    const R0 = evalc(cond, steps[0].cfg, 0, p.viewAz);
+    return { steps, segs, sun0: R0.sun, relWord: relWord(R0.sun.az - p.viewAz), light: lightOnSubject(R0.sun.az - p.viewAz, R0.sun.el, p.sky) };
+  }
+  // la giornata in sight size, ogni quarto d'ora
+  function ssDay(p) {
+    const out = [];
+    for (let clock = 5; clock < 21.01; clock += 0.25) {
+      const cond = condOf(p, clock); const sp = M.sunPos(p.lat, cond.doy, cond.hour);
+      if (sp.el < 1) { out.push({ clock, up: false }); continue; }
+      const b = ssBest(cond, 0, p.viewAz, [-10, 0, 10, 20]);
+      out.push({ clock, up: true, q: b.q, stops: b.R.stops, rel: relWord(sp.az - p.viewAz) });
+    }
+    const wins = []; let w = null;
+    out.forEach((d, i) => { const g = d.up && d.q <= OK; if (g && !w) w = { a: d.clock, b: d.clock + 0.25 }; else if (g) w.b = d.clock + 0.25; if ((!g || i === out.length - 1) && w) { if (w.b - w.a >= 0.5) wins.push(w); w = null; } });
+    return { out, wins };
+  }
+  const api = { schedule, ssDay, plan, dayScan, clockToSolar, solarToClock, isDST, doyOf, relWord, W };
   if (typeof module !== 'undefined') module.exports = api; else root.PLAN = api;
 })(this);
 
@@ -655,7 +698,7 @@ function lightError(st){const a=Math.abs(st);if(a<=0.15)return 'valori praticame
 function planSVG(p,r){
   const W=340,H=340,cx=170,cy=185,R=140, rel=(r.sun0.az-p.viewAz)*Math.PI/180, yaw=r.first.yaw;
   const sx=cx+Math.sin(rel)*R*0.92, sy=cy-Math.cos(rel)*R*0.92, up=r.sun0.el>0;
-  const nr=(-p.viewAz)*Math.PI/180, nx=cx+Math.sin(nr)*(R-14), ny=cy-Math.cos(nr)*(R-14);
+  const nr=(-p.viewAz)*Math.PI/180, nn=(Math.abs(Math.sin(nr))<0.35&&Math.cos(nr)>0)?nr+0.5:nr, nx=cx+Math.sin(nn)*(R-14), ny=cy-Math.cos(nn)*(R-14);
   let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,sans-serif">`;
   s+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="#f4f4e8" stroke="#d9d9cc"/>`;
   s+=`<text x="${nx}" y="${ny+5}" text-anchor="middle" font-size="15" font-weight="700" fill="#a8551b">N</text>`;
@@ -682,53 +725,43 @@ function bestWindow(day){
 }
 
 function render(p,r,day){
-  const st=r.steps, last=st[st.length-1], dur=p.dur;
-  const allGood=st.every(s=>Math.abs(s.stops)<=0.33), anyBad=st.some(s=>Math.abs(s.stops)>0.7);
-  const vcol=allGood?'var(--ok)':anyBad?'var(--bad)':'var(--warn)';
-  const vtxt=allGood?'Luce buona per tutta la sessione':anyBad?'Luce difficile':'Luce discreta';
+  const st=r.steps, n=st.length-1, end=p.clock+p.dur, segs=r.segs;
+  const inSS=segs.every(g=>g.mode==='ss'&&g.worst<=0.33), anySS=segs.some(g=>g.mode==='ss'&&g.worst<=0.33), bad=segs.some(g=>g.worst>0.7);
+  const vcol=inSS?'var(--ok)':bad?'var(--bad)':'var(--warn)';
+  const firstOut=segs.find(g=>!(g.mode==='ss'&&g.worst<=0.33));
+  const okSS=g=>g.mode==='ss'&&g.worst<=0.33, firstOk=segs.find(okSS);
+  const vtxt=inSS?'Sight size per tutta la sessione':okSS(segs[0])?'Sight size fino alle '+fmt(p.clock+firstOut.a):firstOk?'Sight size dalle '+fmt(p.clock+firstOk.a):segs.some(g=>g.mode==='rot'&&g.worst<=0.33)?'Fuori fascia: ruota la pochade':'Luce difficile';
   let h='';
-  if(r.sun0.el<=Math.max(0,p.horizon)){h+=`<div class="card"><p class="big">A quest'ora il sole ${r.sun0.el<=0?'è già tramontato':'è dietro gli ostacoli'}.</p><p>Guarda sotto la finestra migliore della giornata.</p></div>`;}
-  h+=`<div class="card"><span class="verdict" style="background:${vcol}">${vtxt}</span>`;
-  h+=`<p class="big">${yawTxt(r.first.yaw)}<br>${tiltTxt(r.first.tilt)}${r.first.umbrella!=='nessuno'?'<br>'+umbTxt[r.first.umbrella]:''}</p>`;
-  h+=`<p>Il sole è <b>${r.relWord}</b>, alto ${Math.round(r.sun0.el)}°. ${r.steps[0].sunOn?'Prende la tela con un angolo di '+Math.round(r.steps[0].inc)+'°.':'Non arriva sulla tela: luce del cielo.'} All'inizio ${lightError(st[0].stops)}.</p>`;
-  const u=r.untouched>=dur?'tutta la sessione ('+dur+' h)':(r.untouched<0.25?'meno di un quarto d\'ora':fmtDur(r.untouched));
-  h+=`<p><b>Senza toccare la scatola:</b> luce giusta per ${u}.</p>`;
-  if(r.moves.length){h+=`<p style="margin-bottom:0"><b>Poi:</b></p>`;r.moves.forEach(m=>{const parts=[];if(m.to.yaw!==m.from.yaw)parts.push(yawTxt(m.to.yaw));if(m.to.tilt!==m.from.tilt)parts.push(tiltTxt(m.to.tilt));
-    if(m.to.umbrella!==m.from.umbrella)parts.push(m.to.umbrella==='nessuno'?'Togli l\'ombrello.':umbTxt[m.to.umbrella]);
-    h+=`<div class="mv"><b>Alle ${fmt(p.clock+m.dt)}</b> · ${parts.join(' ')}</div>`;});}
-  const bi=st.findIndex(s=>Math.abs(s.stops)>0.33||s.glint);
-  if(bi>=0&&bi<st.length-1){const sb=st[bi];h+=`<div class="warn">Dalle <b>${fmt(p.clock+sb.dt)}</b> la luce sulla tela si guasta${r.moves.length?' anche ruotando la scatola':' e ruotare la scatola non basta'}: il sole è ${sb.sunEl<=Math.max(0,p.horizon)?'sparito':PLAN.relWord(sb.sunAz-p.viewAz)}. ${p.sky==='sereno'?'Conviene chiudere la sessione o cambiare motivo.':''}</div>`;}
-  h+=`</div>`;
-  if(p.city){const iv=(key)=>{const out=[];let a=null;st.forEach((s,i)=>{if(s[key]&&a==null)a=s.dt;if((!s[key]||i===st.length-1)&&a!=null){out.push([a,s[key]?s.dt:s.dt]);a=null;}});return out;};
-    const fm=ivs=>ivs.map(([a,b])=>b-a<0.01?'dalle '+fmt(p.clock+a):'dalle '+fmt(p.clock+a)+' alle '+fmt(p.clock+b)).join(', ');
-    const c=iv('shadeC'),s2=iv('shadeS');
-    h+=`<div class="card"><h2>Ombre degli edifici</h2><p style="margin:0">${p.sky==='coperto'?'Con il cielo coperto le ombre nette non ci sono; gli edifici tolgono solo parte del cielo. ':''}<b>Cavalletto:</b> ${c.length?'all\'ombra '+fm(c):'sempre al sole'}.<br><b>Soggetto:</b> ${s2.length?'all\'ombra '+fm(s2):'sempre al sole'}.</p><p class="note">Altezze da OpenStreetMap; dove mancano, l'ipotesi scelta. Alberi, tende e balconi non ci sono.</p></div>`;}
-  h+=`<div class="card plan"><h2>Come metterla</h2>${planSVG(p,r)}</div>`;
-  // barra della sessione
-  h+=`<div class="card"><h2>La sessione, quarto d'ora per quarto d'ora</h2><div class="bar">`;
-  st.slice(0,-1).forEach(s=>{h+=`<div style="background:${col(s.stops,s.glint)}" title="${num(s.stops)} stop"></div>`;});
-  h+=`</div><div class="ticks">`;for(let i=0;i<=dur;i++)h+=`<span>${fmt(p.clock+i)}</span>`;h+=`</div>`;
-  h+=`<div class="legend"><i style="background:var(--ok)"></i>giusta <i style="background:var(--warn)"></i>scarto fino a ⅔ di stop <i style="background:var(--bad)"></i>troppo</div>`;
-  h+=`<p class="note">Alla fine: ${lightError(last.stops)}${last.sunEl<=0?' (sole tramontato)':''}.</p></div>`;
-  // il soggetto
-  h+=`<div class="card"><h2>La luce sul soggetto</h2><p style="margin:0">${r.light}</p></div>`;
-  // giornata
-  const bw=bestWindow(day), d0=day[0].clock, d1=day[day.length-1].clock+0.5;
-  h+=`<div class="card"><h2>La giornata per questo motivo</h2><div class="bar">`;
-  day.forEach(d=>{h+=`<div style="background:${!d.up?'#c9ced1':col(d.q)}"></div>`;});
-  const L=(p.clock-d0)/(d1-d0)*100, Wd=dur/(d1-d0)*100;
-  h+=`<span style="position:absolute;top:-3px;bottom:-3px;left:${L}%;width:${Wd}%;border:3px solid var(--ink);border-radius:6px"></span></div>`;
+  if(r.sun0.el<=0)h+=`<div class="card warn">A quest'ora il sole è tramontato.</div>`;
+  // 1) fascia oraria per il sight size
+  const w=day.wins;
+  h+=`<div class="card"><h2>Fascia consigliata per il sight size</h2>`;
+  h+=w.length?`<p class="big" style="font-size:19px">${w.map(x=>'dalle '+fmt(x.a)+' alle '+fmt(x.b)).join('<br>')}</p><p class="note" style="margin-top:0">Pochade parallela al soggetto, accanto a lui: luce giusta sulla tela e sul soggetto da questo punto${p.sky!=='sereno'?', con il cielo '+({velato:'velato',coperto:'nuvoloso'})[p.sky]:''}.</p>`
+    :`<p class="big" style="font-size:19px">Oggi, da questo punto, il sight size non ha mai la luce giusta.</p><p class="note" style="margin-top:0">Serve ruotare la pochade (vedi sotto), oppure cambiare punto di vista.</p>`;
+  const d0=5,d1=21.25; h+=`<div class="bar">`;
+  day.out.forEach(d=>{h+=`<div style="background:${!d.up?'#c9ced1':col(d.q)}"></div>`;});
+  h+=`<span style="position:absolute;top:-3px;bottom:-3px;left:${(p.clock-d0)/(d1-d0)*100}%;width:${p.dur/(d1-d0)*100}%;border:3px solid var(--ink);border-radius:6px"></span></div>`;
   h+=`<div class="ticks"><span>5</span><span>9</span><span>13</span><span>17</span><span>21</span></div>`;
-  h+=`<div class="legend"><i style="background:var(--ok)"></i>luce giusta possibile <i style="background:var(--warn)"></i>discreta <i style="background:var(--bad)"></i>difficile <i style="background:#c9ced1"></i>niente sole</div>`;
-  h+=bw?`<p><b>Finestra migliore:</b> dalle ${fmt(bw.a)} alle ${fmt(bw.b)} (all'inizio il sole è ${bw.rel}). Il riquadro nero è la tua sessione.</p>`:`<p>Oggi per questo motivo non c'è una finestra con luce giusta: prova con il cielo coperto o un altro punto di vista.</p>`;
-  h+=`<p class="note">Ogni mezz'ora indica la luce migliore ottenibile ruotando la scatola${p.sight?' (in sight size, senza ruotarla)':''}.</p></div>`;
-  // promemoria
-  let tips=['Fai la prova della spatola: un grigio sulla spatola tenuta parallela alla tela, accostato al soggetto e poi alla tela.','Ricontrolla la posizione ogni 30-45 minuti.'];
-  if(r.steps[0].mirror==='pittore')tips.push('Nella pittura fresca si specchiano i tuoi vestiti: meglio abiti scuri.');
-  if(r.steps[0].veil>0.1)tips.push('Il cielo si specchia sulla pittura fresca: inclina il coperchio in avanti di qualche grado se vedi un velo chiaro.');
-  if(st.some(s=>s.glint))tips.push('In qualche momento il sole si riflette sulla pittura: cambia di poco l\'inclinazione.');
-  if(p.sky==='sereno'&&r.first.yaw===0&&Math.abs(((r.sun0.az-p.viewAz)%360+360)%360-180)<20&&r.sun0.el<30)tips.push('Il sole è basso alle tue spalle: la tua ombra può cadere sulla tela, spostati di un passo di lato.');
-  h+=`<div class="card"><h2>Promemoria</h2><ul class="steps">${tips.map(t=>'<li>'+t+'</li>').join('')}</ul></div>`;
+  h+=`<div class="legend"><i style="background:var(--ok)"></i>giusta <i style="background:var(--warn)"></i>quasi <i style="background:var(--bad)"></i>no <i style="background:#c9ced1"></i>niente sole · riquadro nero = la tua sessione</div></div>`;
+  // 2) la tua sessione
+  h+=`<div class="card"><span class="verdict" style="background:${vcol}">${vtxt}</span><h2>La tua sessione, ${fmt(p.clock)}–${fmt(end)}</h2>`;
+  segs.forEach(g=>{
+    const ok=g.worst<=0.33, a=fmt(p.clock+g.a), b=fmt(p.clock+g.b);
+    const st2=g.stops, worst=st2.reduce((x,y)=>Math.abs(y)>Math.abs(x)?y:x,0);
+    const what=g.mode==='ss'?`<b>Sight size</b>: pochade parallela al soggetto. ${tiltTxt(g.cfg.tilt)}`:`<b>Ruota la pochade</b>: ${yawTxt(g.cfg.yaw).toLowerCase()} ${tiltTxt(g.cfg.tilt)}`;
+    h+=`<div class="mv" style="border-color:${col(ok?0:worst)};background:${ok?'#eef7f0':'#fff6dd'}"><b>${a}–${b}</b> · ${what}${ok?'':'<br><span class="note">Meglio di così non si può: '+lightError(worst)+(st.some(s=>s.dt>=g.a&&s.dt<g.b&&s.shadeC&&!s.shadeS)?' (la pochade è all\'ombra di un edificio e il soggetto no)':'')+'.</span>'}</div>`;
+  });
+  h+=`<p class="note">Il sole è ${r.relWord}, alto ${Math.round(r.sun0.el)}°. ${st[0].sunOn?'All\'inizio prende la tela con un angolo di '+Math.round(st[0].inc)+'°.':'All\'inizio non arriva sulla tela: luce del cielo.'}</p>`;
+  h+=`<div class="bar">`;st.slice(0,-1).forEach(s=>{h+=`<div style="background:${col(s.stops,s.glint)};${s.mode==='rot'?'background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(255,255,255,.45) 5px 8px)':''}"></div>`;});
+  h+=`</div><div class="ticks">`;for(let i=0;i<=p.dur;i++)h+=`<span>${fmt(p.clock+i)}</span>`;h+=`</div><div class="legend">pieno = sight size · a righe = pochade ruotata</div></div>`;
+  // pianta: il primo tratto
+  h+=`<div class="card plan"><h2>Come metterla alle ${fmt(p.clock)}</h2>${planSVG(p,{sun0:r.sun0,first:segs[0].cfg})}</div>`;
+  // ombre
+  const iv=key=>{const out=[];let a=null;st.forEach((s,i)=>{if(s[key]&&a==null)a=s.dt;if((!s[key]||i===st.length-1)&&a!=null){out.push([a,s.dt]);a=null;}});return out;};
+  const fm=ivs=>ivs.map(([a,b])=>b-a<0.01?'dalle '+fmt(p.clock+a):'dalle '+fmt(p.clock+a)+' alle '+fmt(p.clock+b)).join(', ');
+  const c=iv('shadeC'),s2=iv('shadeS');
+  h+=`<div class="card"><h2>Ombre degli edifici</h2><p style="margin:0">${p.sky==='coperto'?'Con il cielo coperto non ci sono ombre nette; gli edifici tolgono solo parte del cielo. ':''}<b>Pochade:</b> ${c.length?'all\'ombra '+fm(c):'sempre al sole'}.<br><b>Soggetto:</b> ${s2.length?'all\'ombra '+fm(s2):'sempre al sole'}.</p><p class="note">Altezze da OpenStreetMap; dove mancano, l'ipotesi scelta. Alberi, tende e balconi non ci sono.</p></div>`;
+  h+=`<div class="card"><h2>La luce sul soggetto</h2><p style="margin:0">${r.light}</p></div>`;
   $('#out').innerHTML=h;
 }
 function fmtDur(x){const m=Math.round(x*60);const hh=Math.floor(m/60),mm=m%60;return (hh?hh+' h ':'')+(mm?mm+' min':'').trim();}
@@ -740,14 +773,14 @@ function read(){
   if(!y||hh==null||isNaN(hh)){alertBox('Controlla data e ora.');return null;}
   const az=+$('#az').value||0; store.set('az',az);
   const ll=CITY.toLatLon(C.lat0,C.lon0)(C.easel[0],C.easel[1]);
-  return {y,m,d,clock:hh+(mi||0)/60,lat:ll[0],lon:ll[1],dur:+segv('dur'),sky:segv('sky'),subjShade:false,sight:segv('sight')==='1',viewAz:((az%360)+360)%360,horizon:0,
+  return {y,m,d,clock:hh+(mi||0)/60,lat:ll[0],lon:ll[1],dur:+segv('dur'),sky:segv('sky'),subjShade:false,sight:true,viewAz:((az%360)+360)%360,horizon:0,
     horizonC:CITY.horizon(C.bs,C.easel[0],C.easel[1],1.5),horizonS:CITY.horizon(C.bs,C.subject[0],C.subject[1],1.0),city:true};
 }
 function inClaudeNow(){return /claude\.ai|claudeusercontent/.test(location.hostname)||location.protocol==='file:';}
 function cityOn(){const C=window.CITYSTATE;return !!(C&&C.easel&&C.subject);}
 function alertBox(t){$('#out').innerHTML='<div class="card warn">'+t+'</div>';}
 $('#go').onclick=()=>{const p=read();if(!p)return;$('#busy').style.display='block';$('#out').innerHTML='';
-  setTimeout(()=>{try{const r=PLAN.plan(p),day=PLAN.dayScan(p);render(p,r,day);}catch(e){alertBox('Errore nel calcolo: '+e.message);}
+  setTimeout(()=>{try{const r=PLAN.schedule(p),day=PLAN.ssDay(p);render(p,r,day);}catch(e){alertBox('Errore nel calcolo: '+e.message);}
   $('#busy').style.display='none';if($('#out .verdict')){$('#form').style.display='none';$('.sub').style.display='none';$('#again').style.display='flex';}window.scrollTo({top:0});},30);};
 // --- GPS e bussola (funzionano solo su un sito https, non dentro Claude)
 const inClaude=/claude\.ai|claudeusercontent/.test(location.hostname)||location.protocol==='file:';
@@ -761,19 +794,21 @@ $('#cbtn').onclick=async()=>{
 $('#cfix').onclick=()=>{if(heading==null)return;$('#az').value=Math.round(heading)%360;$('#az').dispatchEvent(new Event('change'));$('#cmp').style.display='none';};
 // --- wizard
 const steps=[...document.querySelectorAll('.step')];let cur=0;
+window.__stepShown=()=>{};
 function showStep(i){cur=Math.max(0,Math.min(steps.length-1,i));steps.forEach((s,k)=>s.classList.toggle('on',k===cur));
   $('#wzdots').innerHTML=steps.map((s,k)=>'<i class="'+(k<=cur?'done':'')+'"></i>').join('');
   $('#wzlabel').textContent='Passo '+(cur+1)+' di '+steps.length+' · '+steps[cur].dataset.title;
   $('#wzback').style.visibility=cur===0?'hidden':'visible';
   const last=cur===steps.length-1;$('#wznext').style.display=last?'none':'';$('#go').style.display=last?'block':'none';
   if(steps[cur].dataset.title==='Il cielo'&&window.__weather)window.__weather();
+  if(steps[cur].dataset.title==='Dove dipingi'&&window.__mapShown)window.__mapShown();
   checkNext();window.scrollTo({top:0,behavior:'smooth'});}
-function checkNext(){const n=$('#wznext');if(cur===0){const ok=cityOn();n.disabled=!ok;n.textContent=ok?'Avanti →':'Aspetto la posizione…';}else{n.disabled=false;n.textContent='Avanti →';}}
+function checkNext(){const n=$('#wznext');if(steps[cur].dataset.title==='Dove dipingi'){const ok=cityOn();n.disabled=!ok;n.textContent=ok?'Avanti →':'Aspetto la posizione…';}else{n.disabled=false;n.textContent='Avanti →';}}
 window.__cityChanged=()=>checkNext();
 $('#wznext').onclick=()=>showStep(cur+1);$('#wzback').onclick=()=>showStep(cur-1);
 $('#redo').onclick=()=>{$('#out').innerHTML='';$('#again').style.display='none';$('#form').style.display='';$('.sub').style.display='';showStep(0);};
 showStep(0);
-window.__run=p=>{const r=PLAN.plan(p),day=PLAN.dayScan(p);render(p,r,day);return r;};
+window.__run=p=>{const r=PLAN.schedule(p),day=PLAN.ssDay(p);render(p,r,day);return r;};
 })();
 </script>
 <script type="text/plain" id="mapsrc">
@@ -1021,6 +1056,7 @@ async function weather() {
   } catch (e) { $('#skyinfo').textContent = 'Previsioni non disponibili per questa data (' + e.message + '): scegli tu il cielo.'; }
 }
 window.__weather = () => weather();
+window.__mapShown = () => { updateSun(); if (map) map.render(); };
 const wLater = () => { clearTimeout(wTimer); wTimer = setTimeout(() => { skyManual = false; weather(); }, 400); };
 ['#date', '#time'].forEach(q => $(q).addEventListener('change', wLater)); $('#dur').addEventListener('click', wLater); $('#now').addEventListener('click', wLater);
 
