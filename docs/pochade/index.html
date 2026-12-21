@@ -99,8 +99,7 @@ details summary{cursor:pointer;font-weight:600}
     <div id="cmp"><div class="hint">Tieni il telefono in piano, con la parte alta puntata verso il soggetto</div><div class="deg" id="cdeg">–</div><button class="sensor" id="cfix" style="background:var(--ink);color:#fff">Usa questa direzione</button></div>
     <label class="f" for="mtime">Ombre sulla mappa alle <span id="mtimel" class="k"></span></label>
     <input id="mtime" type="range" min="0" max="12" step="1" value="0" style="padding:0;min-height:30px">
-    <label class="f" for="defh">Edifici senza altezza nei dati <span class="hint">(in grigio sulla mappa)</span></label>
-    <select id="defh"><option value="6">2 piani, 6 m</option><option value="9">3 piani, 9 m</option><option value="12" selected>4 piani, 12 m</option><option value="15">5 piani, 15 m</option><option value="18">6 piani, 18 m</option><option value="24">8 piani, 24 m</option></select>
+    <input type="hidden" id="defh" value="12">
     <div class="osm">Edifici © OpenStreetMap contributors (ODbL) · Meteo: Open-Meteo.com</div>
   </div>
   </div>
