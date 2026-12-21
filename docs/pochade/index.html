@@ -38,6 +38,11 @@ input:focus,select:focus{outline:none;border-color:var(--ink)}
 #zoombtns button{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--ink);background:#fff;font:700 22px/1 -apple-system,sans-serif;color:var(--ink);padding:0;cursor:pointer}
 #maptip{position:absolute;left:8px;bottom:8px;right:52px;background:rgba(255,255,255,.88);border-radius:8px;padding:4px 8px;font-size:12px;line-height:1.3;pointer-events:none}
 .osm{font-size:11px;color:var(--soft);margin-top:4px}
+.step{display:none}.step.on{display:block}
+#wzhead{margin-bottom:12px}#wzdots{display:flex;gap:6px;margin-bottom:4px}#wzdots i{flex:1;height:5px;border-radius:3px;background:var(--line)}#wzdots i.done{background:var(--mag)}
+.wznav{display:flex;gap:10px;margin-top:18px}.wznav button,#again button{flex:1;font:inherit;font-size:17px;font-weight:700;border-radius:12px;padding:13px;cursor:pointer}
+.back{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}.next{background:var(--ink);color:#fff;border:0}.next:disabled{opacity:.35}
+#again{margin:0 0 14px;display:flex}
 .dirs{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:6px}
 .dirs button{font:inherit;font-size:13px;font-weight:600;padding:8px 0;border:1.5px solid var(--line);background:#fff;border-radius:8px;color:var(--ink)}
 .go{display:block;width:100%;font:inherit;font-size:19px;font-weight:700;background:var(--mag);color:#fff;border:0;border-radius:12px;padding:15px;margin-top:16px;cursor:pointer}
@@ -66,7 +71,9 @@ details summary{cursor:pointer;font-weight:600}
 <p class="sub">Dove mettere la scatola rispetto al sole, e per quanto tempo la luce sulla tela resta giusta.</p>
 
 <div class="card" id="form">
-  <h2>Posizione</h2>
+  <div id="wzhead"><div id="wzdots"></div><div id="wzlabel" class="hint"></div></div>
+  <section class="step" data-title="Dove dipingi">
+  <h2>1 · Dove dipingi</h2>
   <div id="citynote" class="note" style="display:none">La posizione e la mappa degli edifici funzionano nella versione sul web: <a href="https://emanuelefittipaldi.github.io/llm-lab/pochade/" target="_blank">apri l'app</a>.</div>
   <div id="cityui">
   <div class="seg" id="locmode"><button data-v="here" class="on">📍 Dove sono</button><button data-v="search">🔎 Cerca un indirizzo</button></div>
@@ -86,8 +93,10 @@ details summary{cursor:pointer;font-weight:600}
   </div>
   </div>
   <input type="hidden" id="az" value="0">
+  </section>
 
-  <h2 style="margin-top:20px">Quando</h2>
+  <section class="step" data-title="Quando">
+  <h2>2 · Quando</h2>
   <div class="row">
     <div><label class="f" for="date">Data</label><input id="date" type="date"></div>
     <div><label class="f" for="time">Inizio</label><input id="time" type="time"></div>
@@ -96,15 +105,24 @@ details summary{cursor:pointer;font-weight:600}
   <label class="f">Quanto vuoi dipingere</label>
   <div class="seg" id="dur"><button data-v="1">1 ora</button><button data-v="2" class="on">2 ore</button><button data-v="3">3 ore</button></div>
 
-  <h2 style="margin-top:20px">Cielo</h2>
+  </section>
+
+  <section class="step" data-title="Il cielo">
+  <h2>3 · Il cielo</h2>
   <div id="skyinfo" class="note" style="margin-bottom:8px">Il meteo arriva quando la posizione è pronta.</div>
   <div class="seg" id="sky"><button data-v="sereno" class="on">Sereno</button><button data-v="velato">Velato</button><button data-v="coperto">Nuvoloso</button></div>
 
-  <h2 style="margin-top:20px">Come dipingi</h2>
+  </section>
+
+  <section class="step" data-title="Come dipingi">
+  <h2>4 · Come dipingi</h2>
   <label class="f">Sight size <span class="hint">(tela affiancata al soggetto, senza ruotarla)</span></label>
   <div class="seg" id="sight"><button data-v="0" class="on">No</button><button data-v="1">Sì</button></div>
-  <button class="go" id="go">Posizione del cavalletto</button>
+  </section>
+  <div class="wznav"><button class="back" id="wzback">← Indietro</button><button class="next" id="wznext">Avanti →</button></div>
+  <button class="go" id="go" style="display:none">Posizione del cavalletto</button>
 </div>
+<div id="again" style="display:none"><button class="back" id="redo">← Modifica i dati</button></div>
 
 <div id="busy">Calcolo in corso…</div>
 <div id="out"></div>
@@ -727,11 +745,10 @@ function read(){
 }
 function inClaudeNow(){return /claude\.ai|claudeusercontent/.test(location.hostname)||location.protocol==='file:';}
 function cityOn(){const C=window.CITYSTATE;return !!(C&&C.easel&&C.subject);}
-window.__cityChanged=()=>{};
 function alertBox(t){$('#out').innerHTML='<div class="card warn">'+t+'</div>';}
 $('#go').onclick=()=>{const p=read();if(!p)return;$('#busy').style.display='block';$('#out').innerHTML='';
   setTimeout(()=>{try{const r=PLAN.plan(p),day=PLAN.dayScan(p);render(p,r,day);}catch(e){alertBox('Errore nel calcolo: '+e.message);}
-  $('#busy').style.display='none';$('#out').scrollIntoView({behavior:'smooth'});},30);};
+  $('#busy').style.display='none';if($('#out .verdict')){$('#form').style.display='none';$('.sub').style.display='none';$('#again').style.display='flex';}window.scrollTo({top:0});},30);};
 // --- GPS e bussola (funzionano solo su un sito https, non dentro Claude)
 const inClaude=/claude\.ai|claudeusercontent/.test(location.hostname)||location.protocol==='file:';
 if(inClaude||!navigator.geolocation)document.querySelectorAll('.geo-only').forEach(e=>e.style.display='none');
@@ -742,6 +759,20 @@ $('#cbtn').onclick=async()=>{
   if(!listening){window.addEventListener('deviceorientationabsolute',onOri,true);window.addEventListener('deviceorientation',onOri,true);listening=true;}
   $('#cmp').style.display='block';};
 $('#cfix').onclick=()=>{if(heading==null)return;$('#az').value=Math.round(heading)%360;$('#az').dispatchEvent(new Event('change'));$('#cmp').style.display='none';};
+// --- wizard
+const steps=[...document.querySelectorAll('.step')];let cur=0;
+function showStep(i){cur=Math.max(0,Math.min(steps.length-1,i));steps.forEach((s,k)=>s.classList.toggle('on',k===cur));
+  $('#wzdots').innerHTML=steps.map((s,k)=>'<i class="'+(k<=cur?'done':'')+'"></i>').join('');
+  $('#wzlabel').textContent='Passo '+(cur+1)+' di '+steps.length+' · '+steps[cur].dataset.title;
+  $('#wzback').style.visibility=cur===0?'hidden':'visible';
+  const last=cur===steps.length-1;$('#wznext').style.display=last?'none':'';$('#go').style.display=last?'block':'none';
+  if(steps[cur].dataset.title==='Il cielo'&&window.__weather)window.__weather();
+  checkNext();window.scrollTo({top:0,behavior:'smooth'});}
+function checkNext(){const n=$('#wznext');if(cur===0){const ok=cityOn();n.disabled=!ok;n.textContent=ok?'Avanti →':'Aspetto la posizione…';}else{n.disabled=false;n.textContent='Avanti →';}}
+window.__cityChanged=()=>checkNext();
+$('#wznext').onclick=()=>showStep(cur+1);$('#wzback').onclick=()=>showStep(cur-1);
+$('#redo').onclick=()=>{$('#out').innerHTML='';$('#again').style.display='none';$('#form').style.display='';$('.sub').style.display='';showStep(0);};
+showStep(0);
 window.__run=p=>{const r=PLAN.plan(p),day=PLAN.dayScan(p);render(p,r,day);return r;};
 })();
 </script>
@@ -989,6 +1020,7 @@ async function weather() {
     $('#skyinfo').textContent = `Previsione Open-Meteo dalle ${fmt(t0)} alle ${fmt(t0 + dur)}: nuvole ${cc}% → ${name}.` + (skyManual ? ' Hai scelto tu un altro cielo.' : ' Puoi cambiarlo qui sotto.');
   } catch (e) { $('#skyinfo').textContent = 'Previsioni non disponibili per questa data (' + e.message + '): scegli tu il cielo.'; }
 }
+window.__weather = () => weather();
 const wLater = () => { clearTimeout(wTimer); wTimer = setTimeout(() => { skyManual = false; weather(); }, 400); };
 ['#date', '#time'].forEach(q => $(q).addEventListener('change', wLater)); $('#dur').addEventListener('click', wLater); $('#now').addEventListener('click', wLater);
 
