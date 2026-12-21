@@ -734,7 +734,11 @@ function render(p,r,day){
   const firstOut=segs.find(g=>!(g.mode==='ss'&&g.worst<=0.33));
   const okSS=g=>g.mode==='ss'&&g.worst<=0.33, firstOk=segs.find(okSS);
   const vtxt=inSS?'Sight size per tutta la sessione':okSS(segs[0])?'Sight size fino alle '+fmt(p.clock+firstOut.a):firstOk?'Sight size dalle '+fmt(p.clock+firstOk.a):segs.some(g=>g.mode==='rot'&&g.worst<=0.33)?'Fuori fascia: ruota la pochade':'Luce difficile';
-  let h='';
+  // pianta: il primo tratto
+  const anim=`<div class="card plan"><h2>Come cambia durante la sessione</h2><div id="anim"></div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button id="aplay" class="sensor" style="flex:0 0 56px;margin:0;font-size:20px">▶</button><input id="aslider" type="range" min="0" max="${n}" step="0.01" value="0" style="padding:0;min-height:30px;flex:1"></div>
+    <div id="acap" style="margin-top:8px;font-size:15px"></div></div>`;
+  let h=anim;
   if(r.sun0.el<=0)h+=`<div class="card warn">A quest'ora il sole è tramontato.</div>`;
   // 1) fascia oraria per il sight size
   const w=day.wins;
@@ -757,11 +761,6 @@ function render(p,r,day){
   h+=`<p class="note">Il sole è ${r.relWord}, alto ${Math.round(r.sun0.el)}°. ${st[0].sunOn?'All\'inizio prende la tela con un angolo di '+Math.round(st[0].inc)+'°.':'All\'inizio non arriva sulla tela: luce del cielo.'}</p>`;
   h+=`<div class="bar">`;st.slice(0,-1).forEach(s=>{h+=`<div style="background:${col(s.stops,s.glint)};${s.mode==='rot'?'background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(255,255,255,.45) 5px 8px)':''}"></div>`;});
   h+=`</div><div class="ticks">`;for(let i=0;i<=p.dur;i++)h+=`<span>${fmt(p.clock+i)}</span>`;h+=`</div><div class="legend">pieno = sight size · a righe = pochade ruotata</div></div>`;
-  // pianta: il primo tratto
-  h+=`<div class="card plan"><h2>Come cambia durante la sessione</h2><div id="anim"></div>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button id="aplay" class="sensor" style="flex:0 0 56px;margin:0;font-size:20px">▶</button><input id="aslider" type="range" min="0" max="${n}" step="0.01" value="0" style="padding:0;min-height:30px;flex:1"></div>
-    <div id="acap" style="margin-top:8px;font-size:15px"></div></div>`;
-  h+=`<div class="card"><h2>La luce sul soggetto</h2><p style="margin:0">${r.light}</p></div>`;
   $('#out').innerHTML=h;
   // animazione: sole e pochade quarto d'ora per quarto d'ora (interpolati)
   const lerpAng=(a,b,f)=>{let d=((b-a+540)%360)-180;return a+d*f;};
