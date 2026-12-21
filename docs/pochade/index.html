@@ -66,16 +66,29 @@ details summary{cursor:pointer;font-weight:600}
 <p class="sub">Dove mettere la scatola rispetto al sole, e per quanto tempo la luce sulla tela resta giusta.</p>
 
 <div class="card" id="form">
-  <h2>Dove e quando</h2>
-  <label class="f" for="city">Città</label>
-  <select id="city"></select>
-  <button class="sensor geo-only" id="gps">📍 Usa la mia posizione</button>
-  <div class="hint" id="gpsmsg"></div>
-  <div class="row" id="manual" style="display:none;margin-top:8px">
-    <input id="lat" type="number" step="0.1" placeholder="Latitudine">
-    <input id="lon" type="number" step="0.1" placeholder="Longitudine">
+  <h2>Posizione</h2>
+  <div id="citynote" class="note" style="display:none">La posizione e la mappa degli edifici funzionano nella versione sul web: <a href="https://emanuelefittipaldi.github.io/llm-lab/pochade/" target="_blank">apri l'app</a>.</div>
+  <div id="cityui">
+  <div class="seg" id="locmode"><button data-v="here" class="on">📍 Dove sono</button><button data-v="search">🔎 Cerca un indirizzo</button></div>
+  <div class="row" id="searchrow" style="display:none;margin-top:8px"><input id="addr" type="search" placeholder="Via, piazza, città" enterkeyhint="search"><button class="sensor" id="addrgo" style="flex:0 0 90px;margin:0">Cerca</button></div>
+  <div class="hint" id="citymsg" style="margin-top:6px"></div>
+  <div id="mapwrap">
+    <div class="seg" id="mmode" style="margin:8px 0"><button data-v="pan" class="on">✋ Muovi la mappa</button><button data-v="place">📍 Metti il cavalletto</button></div>
+    <div id="map"><div id="north">N</div><div id="zoombtns"><button id="zin" aria-label="Avvicina">+</button><button id="zout" aria-label="Allontana">−</button><button id="rl" aria-label="Ruota a sinistra">↺</button><button id="rr" aria-label="Ruota a destra">↻</button><button id="tl" aria-label="Inclina" style="font-size:13px">3D</button></div><div id="maptip">Cerco la tua posizione…</div></div>
+    <div class="hint" style="margin-top:4px">Per il soggetto: "Metti il cavalletto", tocca dove sei e trascina verso il motivo. Due dita: zoom e rotazione; N rimette il nord in alto, 3D inclina la vista.</div>
+    <button class="sensor geo-only" id="cbtn">🧭 Usa la direzione in cui guardi</button>
+    <div id="cmp"><div class="hint">Tieni il telefono in piano, con la parte alta puntata verso il soggetto</div><div class="deg" id="cdeg">–</div><button class="sensor" id="cfix" style="background:var(--ink);color:#fff">Usa questa direzione</button></div>
+    <label class="f" for="mtime">Ombre sulla mappa alle <span id="mtimel" class="k"></span></label>
+    <input id="mtime" type="range" min="0" max="12" step="1" value="0" style="padding:0;min-height:30px">
+    <label class="f" for="defh">Edifici senza altezza nei dati <span class="hint">(in grigio sulla mappa)</span></label>
+    <select id="defh"><option value="6">2 piani, 6 m</option><option value="9">3 piani, 9 m</option><option value="12" selected>4 piani, 12 m</option><option value="15">5 piani, 15 m</option><option value="18">6 piani, 18 m</option><option value="24">8 piani, 24 m</option></select>
+    <div class="osm">Edifici © OpenStreetMap contributors (ODbL) · Meteo: Open-Meteo.com</div>
   </div>
-  <div class="row" style="margin-top:12px">
+  </div>
+  <input type="hidden" id="az" value="0">
+
+  <h2 style="margin-top:20px">Quando</h2>
+  <div class="row">
     <div><label class="f" for="date">Data</label><input id="date" type="date"></div>
     <div><label class="f" for="time">Inizio</label><input id="time" type="time"></div>
   </div>
@@ -83,40 +96,13 @@ details summary{cursor:pointer;font-weight:600}
   <label class="f">Quanto vuoi dipingere</label>
   <div class="seg" id="dur"><button data-v="1">1 ora</button><button data-v="2" class="on">2 ore</button><button data-v="3">3 ore</button></div>
 
-  <h2 style="margin-top:20px">In città: gli edifici</h2>
-  <div id="citynote" class="note" style="display:none">La mappa 3D degli edifici funziona nella versione sul web: <a href="https://emanuelefittipaldi.github.io/llm-lab/pochade/" target="_blank">apri l'app</a>.</div>
-  <div id="cityui">
-  <p class="note" style="margin:0 0 8px">La mappa si apre da sola sulla tua posizione, con il cavalletto dove sei. Per spostarlo tocca "Metti il cavalletto" e trascina verso il soggetto. Gli edifici dei posti già visti restano in memoria.</p>
-  <button class="sensor geo-only" id="gpsmap">📍 Aggiorna: edifici attorno a me</button>
-  <div class="row" style="margin-top:8px"><input id="addr" type="search" placeholder="Via, piazza, città" enterkeyhint="search"><button class="sensor" id="addrgo" style="flex:0 0 90px;margin:0">Cerca</button></div>
-  <div class="hint" id="citymsg" style="margin-top:6px"></div>
-  <div id="mapwrap">
-    <div class="seg" id="mmode" style="margin:8px 0"><button data-v="pan" class="on">✋ Muovi la mappa</button><button data-v="place">📍 Metti il cavalletto</button></div>
-    <div id="map"><div id="north">N</div><div id="zoombtns"><button id="zin" aria-label="Avvicina">+</button><button id="zout" aria-label="Allontana">−</button><button id="rl" aria-label="Ruota a sinistra">↺</button><button id="rr" aria-label="Ruota a destra">↻</button><button id="tl" aria-label="Inclina" style="font-size:13px">3D</button></div><div id="maptip">Scegli "Metti il cavalletto", tocca il punto e trascina verso il soggetto.</div></div>
-    <div class="hint" style="margin-top:4px">Due dita: zoom e rotazione. Tocca N per rimettere il nord in alto, 3D per inclinare la vista.</div>
-    <label class="f" for="mtime">Ombre sulla mappa alle <span id="mtimel" class="k"></span></label>
-    <input id="mtime" type="range" min="0" max="12" step="1" value="0" style="padding:0;min-height:30px">
-    <label class="f" for="defh">Edifici senza altezza nei dati <span class="hint">(in grigio sulla mappa)</span></label>
-    <select id="defh"><option value="6">2 piani, 6 m</option><option value="9">3 piani, 9 m</option><option value="12" selected>4 piani, 12 m</option><option value="15">5 piani, 15 m</option><option value="18">6 piani, 18 m</option><option value="24">8 piani, 24 m</option></select>
-    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px"><input type="checkbox" id="usecity" checked style="width:22px;min-height:22px"> Usa gli edifici nel calcolo</label>
-    <div class="osm">Edifici © OpenStreetMap contributors (ODbL)</div>
-  </div>
-  </div>
+  <h2 style="margin-top:20px">Cielo</h2>
+  <div id="skyinfo" class="note" style="margin-bottom:8px">Il meteo arriva quando la posizione è pronta.</div>
+  <div class="seg" id="sky"><button data-v="sereno" class="on">Sereno</button><button data-v="velato">Velato</button><button data-v="coperto">Nuvoloso</button></div>
 
-  <h2 style="margin-top:20px">Il motivo</h2>
-  <label class="f" for="az">Direzione del soggetto, in gradi <span class="hint">(app Bussola, puntata verso il motivo)</span></label>
-  <input id="az" type="number" inputmode="numeric" min="0" max="359" placeholder="es. 320">
-  <button class="sensor geo-only" id="cbtn">🧭 Prendi la direzione dalla bussola</button>
-  <div id="cmp"><div class="hint">Tieni il telefono in piano, con la parte alta puntata verso il soggetto</div><div class="deg" id="cdeg">–</div><button class="sensor" id="cfix" style="background:var(--ink);color:#fff">Usa questa direzione</button></div>
-  <div class="dirs" id="dirs"></div>
-  <label class="f">Cielo</label>
-  <div class="seg" id="sky"><button data-v="sereno" class="on">Sereno</button><button data-v="coperto">Nuvoloso</button></div>
-  <div id="shadeRow"><label class="f">Il soggetto è</label>
-  <div class="seg" id="shade"><button data-v="0" class="on">Al sole</button><button data-v="1">In ombra</button></div></div>
+  <h2 style="margin-top:20px">Come dipingi</h2>
   <label class="f">Sight size <span class="hint">(tela affiancata al soggetto, senza ruotarla)</span></label>
   <div class="seg" id="sight"><button data-v="0" class="on">No</button><button data-v="1">Sì</button></div>
-  <div id="horRow"><label class="f" for="hor">Alberi o edifici all'orizzonte, verso il sole <span class="hint">(altezza in gradi: un pugno a braccio teso ≈ 10°)</span></label>
-  <input id="hor" type="number" inputmode="numeric" min="0" max="60" value="0"></div>
   <button class="go" id="go">Posizione del cavalletto</button>
 </div>
 
@@ -124,9 +110,9 @@ details summary{cursor:pointer;font-weight:600}
 <div id="out"></div>
 
 <div class="card note">
-  <details><summary>Come leggere la direzione con l'iPhone</summary>
-  <p>Apri l'app Bussola, mettiti dove dipingerai e punta la parte alta del telefono verso il centro del motivo. Leggi i gradi (0 = nord, 90 = est, 180 = sud, 270 = ovest). Conviene attivare il nord geografico: Impostazioni › Bussola › Usa nord geografico.</p>
-  <p>Quest'app non legge GPS e bussola da sola: le pagine dentro Claude non possono usarli.</p></details>
+  <details><summary>Posizione, direzione e meteo</summary>
+  <p>All'apertura l'app chiede la posizione al telefono e mette il cavalletto dove sei. Il soggetto lo segni trascinando sulla mappa, oppure con "Usa la direzione in cui guardi": telefono in piano, parte alta verso il motivo. La bussola del browser può scostarsi di qualche grado dal nord geografico, ininfluente qui.</p>
+  <p>Gli edifici vengono da OpenStreetMap e restano in memoria sul telefono per gli ultimi 4 posti. Il cielo viene dalle previsioni orarie di Open-Meteo (copertura nuvolosa media nelle ore della sessione: sotto il 25% sereno, fino al 70% velato, oltre nuvoloso); puoi sempre cambiarlo.</p></details>
   <details><summary>Su cosa si basa</summary>
   <p>Lo stesso modello del laboratorio 3D: posizione reale del sole, cielo sereno o coperto, la tua ombra, ombrelli, riflesso sulla pittura fresca. "Luce giusta" vuol dire che il quadro, rivisto con la luce del soggetto, non esce più chiaro o più scuro di un terzo di stop. Il modello è una stima: la prova della spatola sul posto resta il controllo vero.</p></details>
 </div>
@@ -632,17 +618,13 @@ details summary{cursor:pointer;font-weight:600}
 (function(){
 PLM.setGrid(10);
 const $=s=>document.querySelector(s);
-const CITIES=[['Roma',41.9,12.5],['Milano',45.5,9.2],['Torino',45.1,7.7],['Genova',44.4,8.9],['Venezia',45.4,12.3],['Bologna',44.5,11.3],['Firenze',43.8,11.3],['Napoli',40.8,14.3],['Bari',41.1,16.9],['Palermo',38.1,13.4],['Cagliari',39.2,9.1],['Altro (inserisci)',null,null]];
-const sel=$('#city'); CITIES.forEach((c,i)=>{const o=document.createElement('option');o.value=i;o.textContent=c[0];sel.appendChild(o)});
 const store={get(k){try{return localStorage.getItem('pochade_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('pochade_'+k,v)}catch(e){}}};
 const pad=n=>String(n).padStart(2,'0');
 function setNow(){const d=new Date();$('#date').value=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());$('#time').value=pad(d.getHours())+':'+pad(d.getMinutes()-d.getMinutes()%5);}
 setNow(); $('#now').onclick=setNow;
-sel.value=store.get('city')??'0'; $('#lat').value=store.get('lat')??''; $('#lon').value=store.get('lon')??''; $('#az').value=store.get('az')??'';
-const showManual=()=>{$('#manual').style.display=CITIES[sel.value][1]==null?'flex':'none'}; sel.onchange=showManual; showManual();
+$('#az').value=store.get('az')??'0';
 document.querySelectorAll('.seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));}));
 const segv=id=>$('#'+id+' .on').dataset.v;
-['N',0,'NE',45,'E',90,'SE',135,'S',180,'SO',225,'O',270,'NO',315].reduce((a,v,i,arr)=>{if(i%2==0){const b=document.createElement('button');b.textContent=v;b.onclick=()=>{$('#az').value=arr[i+1]};$('#dirs').appendChild(b)}return a},0);
 
 const fmt=h=>{h=((h%24)+24)%24;let m=Math.round(h*60);return pad(Math.floor(m/60)%24)+':'+pad(m%60)};
 const num=(x,d=1)=>x.toFixed(d).replace('.',',');
@@ -734,20 +716,18 @@ function render(p,r,day){
 function fmtDur(x){const m=Math.round(x*60);const hh=Math.floor(m/60),mm=m%60;return (hh?hh+' h ':'')+(mm?mm+' min':'').trim();}
 
 function read(){
-  const c=CITIES[sel.value]; let lat=c[1],lon=c[2];
-  if(lat==null){lat=parseFloat($('#lat').value);lon=parseFloat($('#lon').value);if(!isFinite(lat)||!isFinite(lon)){alertBox('Inserisci latitudine e longitudine.');return null;}}
-  const az=parseFloat($('#az').value); if(!isFinite(az)){alertBox('Inserisci la direzione del soggetto in gradi.');return null;}
+  const C=window.CITYSTATE;
+  if(!cityOn()){alertBox(inClaudeNow()?'Qui dentro Claude la posizione non è disponibile: apri l\'app sul web.':'Aspetta che la mappa sia pronta, oppure cerca un indirizzo.');return null;}
   const [y,m,d]=$('#date').value.split('-').map(Number); const [hh,mi]=$('#time').value.split(':').map(Number);
   if(!y||hh==null||isNaN(hh)){alertBox('Controlla data e ora.');return null;}
-  store.set('city',sel.value);store.set('lat',$('#lat').value);store.set('lon',$('#lon').value);store.set('az',$('#az').value);
-  const p={y,m,d,clock:hh+(mi||0)/60,lat,lon,dur:+segv('dur'),sky:segv('sky'),subjShade:segv('shade')==='1',sight:segv('sight')==='1',viewAz:((az%360)+360)%360,horizon:Math.max(0,+$('#hor').value||0)};
-  const C=window.CITYSTATE;
-  if(cityOn()){const ll=CITY.toLatLon(C.lat0,C.lon0)(C.easel[0],C.easel[1]);p.lat=ll[0];p.lon=ll[1];p.subjShade=false;p.horizon=0;
-    p.horizonC=CITY.horizon(C.bs,C.easel[0],C.easel[1],1.5);p.horizonS=CITY.horizon(C.bs,C.subject[0],C.subject[1],1.0);p.city=true;}
-  return p;
+  const az=+$('#az').value||0; store.set('az',az);
+  const ll=CITY.toLatLon(C.lat0,C.lon0)(C.easel[0],C.easel[1]);
+  return {y,m,d,clock:hh+(mi||0)/60,lat:ll[0],lon:ll[1],dur:+segv('dur'),sky:segv('sky'),subjShade:false,sight:segv('sight')==='1',viewAz:((az%360)+360)%360,horizon:0,
+    horizonC:CITY.horizon(C.bs,C.easel[0],C.easel[1],1.5),horizonS:CITY.horizon(C.bs,C.subject[0],C.subject[1],1.0),city:true};
 }
-function cityOn(){const C=window.CITYSTATE;return !!(C&&C.easel&&C.subject&&$('#usecity').checked);}
-window.__cityChanged=()=>{const on=cityOn();$('#shadeRow').style.display=on?'none':'';$('#horRow').style.display=on?'none':'';};
+function inClaudeNow(){return /claude\.ai|claudeusercontent/.test(location.hostname)||location.protocol==='file:';}
+function cityOn(){const C=window.CITYSTATE;return !!(C&&C.easel&&C.subject);}
+window.__cityChanged=()=>{};
 function alertBox(t){$('#out').innerHTML='<div class="card warn">'+t+'</div>';}
 $('#go').onclick=()=>{const p=read();if(!p)return;$('#busy').style.display='block';$('#out').innerHTML='';
   setTimeout(()=>{try{const r=PLAN.plan(p),day=PLAN.dayScan(p);render(p,r,day);}catch(e){alertBox('Errore nel calcolo: '+e.message);}
@@ -755,16 +735,13 @@ $('#go').onclick=()=>{const p=read();if(!p)return;$('#busy').style.display='bloc
 // --- GPS e bussola (funzionano solo su un sito https, non dentro Claude)
 const inClaude=/claude\.ai|claudeusercontent/.test(location.hostname)||location.protocol==='file:';
 if(inClaude||!navigator.geolocation)document.querySelectorAll('.geo-only').forEach(e=>e.style.display='none');
-$('#gps').onclick=()=>{$('#gpsmsg').textContent='Cerco la posizione…';
-  navigator.geolocation.getCurrentPosition(pos=>{const la=pos.coords.latitude,lo=pos.coords.longitude;sel.value=String(CITIES.length-1);showManual();$('#lat').value=la.toFixed(2);$('#lon').value=lo.toFixed(2);$('#gpsmsg').textContent='Posizione presa: '+la.toFixed(2)+'°, '+lo.toFixed(2)+'°';},
-  err=>{$('#gpsmsg').textContent='Posizione non disponibile ('+(err.code===1?'permesso negato: Impostazioni › Privacy › Localizzazione › Siti web di Safari':err.message)+').';},{enableHighAccuracy:false,timeout:15000,maximumAge:600000});};
 let heading=null,listening=false;
 function onOri(e){let h=null;if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=(360-e.alpha)%360;if(h==null)return;heading=h;$('#cdeg').textContent=Math.round(h)+'°';}
 $('#cbtn').onclick=async()=>{
   try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('#cdeg').textContent='Permesso negato: ricarica la pagina e tocca Consenti';$('#cmp').style.display='block';return;}}}catch(e){}
   if(!listening){window.addEventListener('deviceorientationabsolute',onOri,true);window.addEventListener('deviceorientation',onOri,true);listening=true;}
   $('#cmp').style.display='block';};
-$('#cfix').onclick=()=>{if(heading==null)return;$('#az').value=Math.round(heading)%360;$('#cmp').style.display='none';};
+$('#cfix').onclick=()=>{if(heading==null)return;$('#az').value=Math.round(heading)%360;$('#az').dispatchEvent(new Event('change'));$('#cmp').style.display='none';};
 window.__run=p=>{const r=PLAN.plan(p),day=PLAN.dayScan(p);render(p,r,day);return r;};
 })();
 </script>
@@ -902,7 +879,7 @@ window.__mapURL = URL.createObjectURL(new Blob([src], { type: 'text/javascript' 
 const $ = s => document.querySelector(s);
 const inClaude = /claude\.ai|claudeusercontent/.test(location.hostname) || location.protocol === 'file:' && !window.__forceCity;
 if (inClaude) { $('#cityui').style.display = 'none'; $('#citynote').style.display = 'block'; }
-let map = null;
+let map = null, skyManual = false, wTimer = null;
 const pad = n => String(n).padStart(2, '0');
 const fmt = h => { h = ((h % 24) + 24) % 24; const m = Math.round(h * 60); return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); };
 const msg = t => { $('#citymsg').textContent = t; };
@@ -952,7 +929,7 @@ async function show(lat0, lon0, json, label, here) {
     const s = [e[0] + Math.sin(az) * 25, e[1] - Math.cos(az) * 25]; map.placeAt(e, s); placed(e, s);
   } else $('#maptip').textContent = 'Scegli "Metti il cavalletto", tocca il punto e trascina verso il soggetto.';
   msg((label ? label + ': ' : '') + countInfo(bs) + '.');
-  window.__cityChanged();
+  window.__cityChanged(); skyManual = false; weather();
 }
 async function load(lat, lon, label, here) {
   const near = cacheGet().find(x => dist(x.lat, x.lon, lat, lon) < 150);
@@ -972,7 +949,8 @@ function locate(auto) {
     err => msg((auto ? '' : '') + 'Posizione non disponibile (' + (err.code === 1 ? 'permesso negato: Impostazioni › Privacy › Localizzazione › Siti web di Safari' : err.message) + '). Puoi cercare un indirizzo.'),
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 120000 });
 }
-$('#gpsmap').onclick = () => locate(false);
+$('#locmode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.v === 'search') { $('#searchrow').style.display = 'flex'; $('#addr').focus(); } else { $('#searchrow').style.display = 'none'; locate(false); } });
 $('#rl').onclick = () => map && map.rotate(-30); $('#rr').onclick = () => map && map.rotate(30); $('#north').onclick = () => map && map.northUp(); $('#tl').onclick = () => { if (!map) return; const on = map.tilt(); $('#tl').style.background = on ? '#13242e' : '#fff'; $('#tl').style.color = on ? '#fff' : '#13242e'; };
 $('#zin').onclick = () => map && map.zoom(0.7); $('#zout').onclick = () => map && map.zoom(1.4);
 // all'apertura: subito l'ultimo posto in memoria, poi la posizione vera
@@ -982,15 +960,37 @@ if (!inClaude) {
 }
 async function search() {
   const t = $('#addr').value.trim(); if (!t) return; msg('Cerco…');
-  try { const r = await CITY.geocode(t); if (!r) { msg('Indirizzo non trovato.'); return; } load(r.lat, r.lon, r.name.split(',').slice(0, 2).join(','), null); }
+  try { const r = await CITY.geocode(t); if (!r) { msg('Indirizzo non trovato.'); return; } load(r.lat, r.lon, r.name.split(',').slice(0, 2).join(','), [r.lat, r.lon]); }
   catch (e) { msg('Ricerca non riuscita (' + e.message + ').'); }
 }
 $('#addrgo').onclick = search; $('#addr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
 $('#mmode').addEventListener('click', e => { const b = e.target.closest('button'); if (b && map) map.setMode(b.dataset.v); });
 $('#mtime').oninput = updateSun; ['#date', '#time'].forEach(s => $(s).addEventListener('change', updateSun)); $('#dur').addEventListener('click', () => setTimeout(updateSun, 0));
 $('#defh').onchange = () => { const C = window.CITYSTATE; if (!C || !map) return; C.bs = CITY.parse(C.json, C.lat0, C.lon0, +$('#defh').value); map.setBuildings(C.bs); msg(countInfo(C.bs) + '.'); };
-$('#usecity').onchange = () => window.__cityChanged();
-$('#az').addEventListener('change', () => { const C = window.CITYSTATE; if (!C || !C.easel || !map) return; const dist = C.subject ? Math.hypot(C.subject[0] - C.easel[0], C.subject[1] - C.easel[1]) : 25; map.setSubjectFromAz(+$('#az').value, dist); C.subject = map.state.subject; });
+$('#az').addEventListener('change', () => { const C = window.CITYSTATE; if (!C || !C.easel || !map) return; const dist = C.subject ? Math.hypot(C.subject[0] - C.easel[0], C.subject[1] - C.easel[1]) : 25; map.setSubjectFromAz(+$('#az').value, dist); placed(C.easel, map.state.subject); });
+
+// --- meteo automatico (Open-Meteo, senza chiavi)
+$('#sky').addEventListener('click', () => { skyManual = true; $('#skyinfo').textContent = 'Cielo scelto da te.'; });
+async function weather() {
+  const C = window.CITYSTATE; if (!C) return;
+  const ds = $('#date').value; if (!ds) return;
+  const t0 = startClock(), dur = curDur();
+  const lat = C.lat0, lon = C.lon0;
+  $('#skyinfo').textContent = 'Leggo le previsioni…';
+  try {
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(3)}&longitude=${lon.toFixed(3)}&hourly=cloud_cover&timezone=auto&start_date=${ds}&end_date=${ds}`;
+    const r = await fetch(u); const j = await r.json();
+    if (!r.ok || !j.hourly) throw new Error(j.reason || ('HTTP ' + r.status));
+    const vals = []; for (let h = Math.floor(t0); h < Math.ceil(t0 + dur); h++) { const v = j.hourly.cloud_cover[h]; if (v != null) vals.push(v); }
+    if (!vals.length) throw new Error('nessun dato');
+    const cc = Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+    const sky = cc < 25 ? 'sereno' : cc < 70 ? 'velato' : 'coperto', name = { sereno: 'Sereno', velato: 'Velato', coperto: 'Nuvoloso' }[sky];
+    if (!skyManual) document.querySelectorAll('#sky button').forEach(b => b.classList.toggle('on', b.dataset.v === sky));
+    $('#skyinfo').textContent = `Previsione Open-Meteo dalle ${fmt(t0)} alle ${fmt(t0 + dur)}: nuvole ${cc}% → ${name}.` + (skyManual ? ' Hai scelto tu un altro cielo.' : ' Puoi cambiarlo qui sotto.');
+  } catch (e) { $('#skyinfo').textContent = 'Previsioni non disponibili per questa data (' + e.message + '): scegli tu il cielo.'; }
+}
+const wLater = () => { clearTimeout(wTimer); wTimer = setTimeout(() => { skyManual = false; weather(); }, 400); };
+['#date', '#time'].forEach(q => $(q).addEventListener('change', wLater)); $('#dur').addEventListener('click', wLater); $('#now').addEventListener('click', wLater);
 
 </script>
 </body>
