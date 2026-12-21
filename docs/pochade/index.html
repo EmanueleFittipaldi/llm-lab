@@ -735,8 +735,11 @@ function render(p,r,day){
   const okSS=g=>g.mode==='ss'&&g.worst<=0.33, firstOk=segs.find(okSS);
   const vtxt=inSS?'Sight size per tutta la sessione':okSS(segs[0])?'Sight size fino alle '+fmt(p.clock+firstOut.a):firstOk?'Sight size dalle '+fmt(p.clock+firstOk.a):segs.some(g=>g.mode==='rot'&&g.worst<=0.33)?'Fuori fascia: ruota la pochade':'Luce difficile';
   // pianta: il primo tratto
-  const anim=`<div class="card plan"><h2>Come cambia durante la sessione</h2><div id="anim"></div>
-    <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><button id="aplay" class="sensor" style="flex:0 0 56px;margin:0;font-size:20px">▶</button><input id="aslider" type="range" min="0" max="${n}" step="0.01" value="0" style="padding:0;min-height:30px;flex:1"></div>
+  let sbar=`<div class="bar" style="height:22px;margin:0 8px">`;st.slice(0,-1).forEach(s=>{sbar+=`<div style="background:${col(s.stops,s.glint)};${s.mode==='rot'?'background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(255,255,255,.45) 5px 8px)':''}"></div>`;});
+  sbar+=`</div><div class="ticks" style="margin:2px 8px 0">`;for(let i=0;i<=p.dur;i++)sbar+=`<span>${fmt(p.clock+i)}</span>`;sbar+=`</div>`;
+  const anim=`<div class="card plan"><span class="verdict" style="background:${vcol}">${vtxt}</span><h2>Come cambia durante la sessione, ${fmt(p.clock)}–${fmt(end)}</h2><div id="anim"></div>
+    <div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><button id="aplay" class="sensor" style="flex:0 0 56px;margin:10px 0 0;font-size:20px">▶</button><div style="flex:1;min-width:0">${sbar}<input id="aslider" type="range" min="0" max="${n}" step="0.01" value="0" style="padding:0;min-height:26px;width:100%;margin:0"></div></div>
+    <div class="legend" style="margin-top:2px">verde = luce giusta · pieno = sight size · a righe = pochade ruotata</div>
     <div id="acap" style="margin-top:8px;font-size:15px"></div></div>`;
   let h=anim;
   if(r.sun0.el<=0)h+=`<div class="card warn">A quest'ora il sole è tramontato.</div>`;
@@ -750,17 +753,6 @@ function render(p,r,day){
   h+=`<span style="position:absolute;top:-3px;bottom:-3px;left:${(p.clock-d0)/(d1-d0)*100}%;width:${p.dur/(d1-d0)*100}%;border:3px solid var(--ink);border-radius:6px"></span></div>`;
   h+=`<div class="ticks"><span>5</span><span>9</span><span>13</span><span>17</span><span>21</span></div>`;
   h+=`<div class="legend"><i style="background:var(--ok)"></i>giusta <i style="background:var(--warn)"></i>quasi <i style="background:var(--bad)"></i>no <i style="background:#c9ced1"></i>niente sole · riquadro nero = la tua sessione</div></div>`;
-  // 2) la tua sessione
-  h+=`<div class="card"><span class="verdict" style="background:${vcol}">${vtxt}</span><h2>La tua sessione, ${fmt(p.clock)}–${fmt(end)}</h2>`;
-  segs.forEach(g=>{
-    const ok=g.worst<=0.33, a=fmt(p.clock+g.a), b=fmt(p.clock+g.b);
-    const st2=g.stops, worst=st2.reduce((x,y)=>Math.abs(y)>Math.abs(x)?y:x,0);
-    const what=g.mode==='ss'?`<b>Sight size</b>: pochade parallela al soggetto. ${tiltTxt(g.cfg.tilt)}`:`<b>Ruota la pochade</b>: ${yawTxt(g.cfg.yaw).toLowerCase()} ${tiltTxt(g.cfg.tilt)}`;
-    h+=`<div class="mv" style="border-color:${col(ok?0:worst)};background:${ok?'#eef7f0':'#fff6dd'}"><b>${a}–${b}</b> · ${what}${ok?'':'<br><span class="note">Meglio di così non si può: '+lightError(worst)+(st.some(s=>s.dt>=g.a&&s.dt<g.b&&s.shadeC&&!s.shadeS)?' (la pochade è all\'ombra di un edificio e il soggetto no)':'')+'.</span>'}</div>`;
-  });
-  h+=`<p class="note">Il sole è ${r.relWord}, alto ${Math.round(r.sun0.el)}°. ${st[0].sunOn?'All\'inizio prende la tela con un angolo di '+Math.round(st[0].inc)+'°.':'All\'inizio non arriva sulla tela: luce del cielo.'}</p>`;
-  h+=`<div class="bar">`;st.slice(0,-1).forEach(s=>{h+=`<div style="background:${col(s.stops,s.glint)};${s.mode==='rot'?'background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(255,255,255,.45) 5px 8px)':''}"></div>`;});
-  h+=`</div><div class="ticks">`;for(let i=0;i<=p.dur;i++)h+=`<span>${fmt(p.clock+i)}</span>`;h+=`</div><div class="legend">pieno = sight size · a righe = pochade ruotata</div></div>`;
   $('#out').innerHTML=h;
   // animazione: sole e pochade quarto d'ora per quarto d'ora (interpolati)
   const lerpAng=(a,b,f)=>{let d=((b-a+540)%360)-180;return a+d*f;};
