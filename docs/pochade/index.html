@@ -74,6 +74,7 @@ details summary{cursor:pointer;font-weight:600}
 <div class="card" id="form">
   <div id="wzhead"><div id="wzdots"></div><div id="wzlabel" class="hint"></div></div>
   <section class="step" data-title="Quando">
+  <div id="motifs"></div>
   <h2>1 · Quando vuoi dipingere</h2>
   <div class="row">
     <div><label class="f" for="date">Data</label><input id="date" type="date"></div>
@@ -597,7 +598,21 @@ details summary{cursor:pointer;font-weight:600}
     out.forEach((d, i) => { const g = d.up && d.q <= OK; if (g && !w) w = { a: d.clock, b: d.clock + 0.25 }; else if (g) w.b = d.clock + 0.25; if ((!g || i === out.length - 1) && w) { if (w.b - w.a >= 0.5) wins.push(w); w = null; } });
     return { out, wins };
   }
-  const api = { schedule, ssDay, plan, dayScan, clockToSolar, solarToClock, isDST, doyOf, relWord, W };
+  // entro quando fissare le ombre: direzione delle ombre ruotata di 15° o lunghezza cambiata del 25% rispetto all'inizio
+  function shadowLock(p, maxDir = 15, maxLen = 0.25) {
+    const doy = doyOf(p.y, p.m, p.d), s0 = clockToSolar(p.y, p.m, p.d, p.clock, p.lon);
+    const sp0 = M.sunPos(p.lat, doy, s0); if (sp0.el < 3) return null;
+    const L0 = 1 / Math.tan(sp0.el * Math.PI / 180);
+    for (let dt = 5 / 60; dt <= 4; dt += 5 / 60) {
+      const sp = M.sunPos(p.lat, doy, s0 + dt);
+      if (sp.el < 2) return { dt, why: 'tramonto' };
+      const dA = Math.abs(((sp.az - sp0.az + 540) % 360) - 180), L = 1 / Math.tan(sp.el * Math.PI / 180), dL = L / L0 - 1;
+      if (dA > maxDir) return { dt, why: 'direzione', dA, dL };
+      if (Math.abs(dL) > maxLen) return { dt, why: dL > 0 ? 'più lunghe' : 'più corte', dA, dL };
+    }
+    return { dt: 4, why: 'lente' };
+  }
+  const api = { shadowLock, schedule, ssDay, plan, dayScan, clockToSolar, solarToClock, isDST, doyOf, relWord, W };
   if (typeof module !== 'undefined') module.exports = api; else root.PLAN = api;
 })(this);
 
@@ -728,6 +743,7 @@ function bestWindow(day){
 }
 
 function render(p,r,day){
+  if(typeof restoreMap==='function')restoreMap();
   const st=r.steps, n=st.length-1, end=p.clock+p.dur, segs=r.segs;
   const inSS=segs.every(g=>g.mode==='ss'&&g.worst<=0.33), anySS=segs.some(g=>g.mode==='ss'&&g.worst<=0.33), bad=segs.some(g=>g.worst>0.7);
   const vcol=inSS?'var(--ok)':bad?'var(--bad)':'var(--warn)';
@@ -735,13 +751,31 @@ function render(p,r,day){
   const okSS=g=>g.mode==='ss'&&g.worst<=0.33, firstOk=segs.find(okSS);
   const vtxt=inSS?'Sight size per tutta la sessione':okSS(segs[0])?'Sight size fino alle '+fmt(p.clock+firstOut.a):firstOk?'Sight size dalle '+fmt(p.clock+firstOk.a):segs.some(g=>g.mode==='rot'&&g.worst<=0.33)?'Fuori fascia: ruota la pochade':'Luce difficile';
   // pianta: il primo tratto
+  const lockWhy=l=>l.why==='direzione'?'dopo, le ombre ruotano di più di 15°':l.why==='più corte'?'dopo, le ombre si accorciano di più di un quarto':l.why==='più lunghe'?'dopo, le ombre si allungano di più di un quarto':l.why==='tramonto'?'poi il sole tramonta':'le ombre cambiano poco';
   let sbar=`<div class="bar" style="height:22px;margin:0 8px">`;st.slice(0,-1).forEach(s=>{sbar+=`<div style="background:${col(s.stops,s.glint)};${s.mode==='rot'?'background-image:repeating-linear-gradient(45deg,transparent 0 5px,rgba(255,255,255,.45) 5px 8px)':''}"></div>`;});
+  const lock=p.sky!=='coperto'&&r.sun0.el>3?PLAN.shadowLock(p):null;
+  if(lock&&lock.dt<p.dur)sbar+=`<span style="position:absolute;top:-5px;bottom:-5px;left:calc(${lock.dt/p.dur*100}% - 1px);width:3px;background:#13242e;border-radius:2px"></span>`;
   sbar+=`</div><div class="ticks" style="margin:2px 8px 0">`;for(let i=0;i<=p.dur;i++)sbar+=`<span>${fmt(p.clock+i)}</span>`;sbar+=`</div>`;
-  const anim=`<div class="card plan"><span class="verdict" style="background:${vcol}">${vtxt}</span><h2>Come cambia durante la sessione, ${fmt(p.clock)}–${fmt(end)}</h2><div id="anim"></div>
+  const lockHtml=lock?(lock.why==='lente'||lock.dt>=p.dur?`<div class="mv" style="border-color:var(--ink);background:#f1f3f4">⏱ <b>Ombre stabili per tutta la sessione</b>: cambiano poco, puoi fissarle con calma.</div>`
+    :`<div class="mv" style="border-color:var(--ink);background:#f1f3f4">⏱ <b>Blocca le ombre entro le ${fmt(p.clock+lock.dt)}</b>: ${lockWhy(lock)}. Segnale subito con il disegno e non inseguirle. È la riga nera sulla barra.</div>`):'';
+  const anim=`<div class="card plan"><span class="verdict" style="background:${vcol}">${vtxt}</span><h2>Come cambia durante la sessione, ${fmt(p.clock)}–${fmt(end)}</h2>${lockHtml}<div id="anim"></div>
     <div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><button id="aplay" class="sensor" style="flex:0 0 56px;margin:10px 0 0;font-size:20px">▶</button><div style="flex:1;min-width:0">${sbar}<input id="aslider" type="range" min="0" max="${n}" step="0.01" value="0" style="padding:0;min-height:26px;width:100%;margin:0"></div></div>
     <div class="legend" style="margin-top:2px">verde = luce giusta · pieno = sight size · a righe = pochade ruotata</div>
     <div id="acap" style="margin-top:8px;font-size:15px"></div><div id="mapslot" style="margin-top:12px"></div></div>`;
   let h=anim;
+  // avvisi
+  const evs=[];
+  if(lock&&lock.why!=='lente'&&lock.dt<p.dur)evs.push({dt:lock.dt-5/60,t:'Tra 5 minuti: ombre bloccate',b:'Entro le '+fmt(p.clock+lock.dt)+' fissa le ombre principali.'});
+  segs.slice(1).forEach(g=>{const prev=segs[segs.indexOf(g)-1];let b='';
+    if(g.mode==='ss'&&prev.mode!=='ss')b='Rimetti la pochade parallela al soggetto (sight size). '+tiltTxt(g.cfg.tilt);
+    else if(g.mode==='rot'&&(prev.mode!=='rot'||prev.cfg.yaw!==g.cfg.yaw))b=yawTxt(g.cfg.yaw)+' '+tiltTxt(g.cfg.tilt);
+    else if(prev.cfg.tilt!==g.cfg.tilt)b=tiltTxt(g.cfg.tilt);
+    if(b)evs.push({dt:g.a,t:'Pochade: '+fmt(p.clock+g.a),b});});
+  window.__evs={p,evs};
+  let tail=`<div class="card"><h2>Avvisi</h2>${evs.length?`<p style="margin:0 0 8px">${evs.map(e=>'<b>'+fmt(p.clock+e.dt)+'</b> · '+e.b).join('<br>')}</p>
+    <button class="sensor" id="ics">📅 Metti gli avvisi nel Calendario</button><button class="sensor" id="notif">🔔 Avvisami anche qui, ad app aperta</button><div class="hint" id="notifmsg"></div>`:'<p class="note" style="margin:0">Nessun cambio da segnalare in questa sessione.</p>'}</div>`;
+  tail+=`<div class="card"><h2>Riprendi il quadro in più sedute</h2><p class="note" style="margin:0 0 8px">Salva il motivo: l'app ti dirà nei prossimi giorni quando torna la stessa luce e che tempo farà.</p>
+    <div class="row"><input id="mname" placeholder="Nome del motivo" value="Motivo del ${p.d}/${p.m}"><button class="sensor" id="msave" style="flex:0 0 100px;margin:0">Salva</button></div><div id="mdays" style="margin-top:10px"></div></div>`;
   if(r.sun0.el<=0)h+=`<div class="card warn">A quest'ora il sole è tramontato.</div>`;
   // 1) fascia oraria per il sight size
   const w=day.wins;
@@ -753,6 +787,7 @@ function render(p,r,day){
   h+=`<span style="position:absolute;top:-3px;bottom:-3px;left:${(p.clock-d0)/(d1-d0)*100}%;width:${p.dur/(d1-d0)*100}%;border:3px solid var(--ink);border-radius:6px"></span></div>`;
   h+=`<div class="ticks"><span>5</span><span>9</span><span>13</span><span>17</span><span>21</span></div>`;
   h+=`<div class="legend"><i style="background:var(--ok)"></i>giusta <i style="background:var(--warn)"></i>quasi <i style="background:var(--bad)"></i>no <i style="background:#c9ced1"></i>niente sole · riquadro nero = la tua sessione</div></div>`;
+  h+=tail;
   $('#out').innerHTML=h;
   // animazione: sole e pochade quarto d'ora per quarto d'ora (interpolati)
   const lerpAng=(a,b,f)=>{let d=((b-a+540)%360)-180;return a+d*f;};
@@ -772,6 +807,9 @@ function render(p,r,day){
   function stop(){playing=false;t0=0;$('#aplay').textContent='▶';cancelAnimationFrame(raf);}
   $('#aplay').onclick=()=>{if(playing){stop();return;}if(+$('#aslider').value>=n)$('#aslider').value=0;playing=true;t0=0;$('#aplay').textContent='❚❚';raf=requestAnimationFrame(tick);};
   $('#aslider').oninput=()=>{stop();frame(+$('#aslider').value);};
+  if($('#ics'))$('#ics').onclick=()=>downloadICS(window.__evs);
+  if($('#notif'))$('#notif').onclick=()=>armNotifs(window.__evs);
+  $('#msave').onclick=()=>saveMotif(p);
   const MA=window.__mapApi&&window.__mapApi(); if(MA){const mp=$('#map');if(!window.__mapHome)window.__mapHome=mp.parentNode;$('#mapslot').appendChild(mp);mp.classList.add('inres');MA.setMode('pan');document.querySelectorAll('#mmode button').forEach(b=>b.classList.toggle('on',b.dataset.v==='pan'));}
   frame(0);
 }
@@ -817,8 +855,65 @@ function showStep(i){cur=Math.max(0,Math.min(steps.length-1,i));steps.forEach((s
 function checkNext(){const n=$('#wznext');if(steps[cur].dataset.title==='Dove dipingi'){const ok=cityOn();n.disabled=!ok;n.textContent=ok?'Avanti →':'Aspetto la posizione…';}else{n.disabled=false;n.textContent='Avanti →';}}
 window.__cityChanged=()=>checkNext();
 $('#wznext').onclick=()=>showStep(cur+1);$('#wzback').onclick=()=>showStep(cur-1);
-$('#redo').onclick=()=>{const mp=$('#map');if(window.__mapHome&&mp.parentNode!==window.__mapHome){window.__mapHome.insertBefore(mp,window.__mapHome.querySelector('.hint'));mp.classList.remove('inres');}$('#out').innerHTML='';$('#again').style.display='none';$('#form').style.display='';$('.sub').style.display='';showStep(0);};
+function restoreMap(){const mp=$('#map');if(mp&&window.__mapHome&&mp.parentNode!==window.__mapHome){window.__mapHome.insertBefore(mp,window.__mapHome.querySelector('.hint'));mp.classList.remove('inres');}}
+$('#redo').onclick=()=>{restoreMap();$('#out').innerHTML='';$('#again').style.display='none';$('#form').style.display='';$('.sub').style.display='';showStep(0);};
 showStep(0);
+// --- avvisi
+const icsT=(p,dt)=>{const c=p.clock+dt,hh=Math.floor(c),mm=Math.round((c-hh)*60);const H=hh+Math.floor(mm/60),M=mm%60;return ''+p.y+pad(p.m)+pad(p.d)+'T'+pad(H)+pad(M)+'00';};
+function downloadICS(E){if(!E)return;const {p,evs}=E;const esc=s=>s.replace(/[,;\\]/g,m=>'\\'+m);
+  let s='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Pochade sul campo//IT\r\n';
+  evs.forEach((e,i)=>{s+='BEGIN:VEVENT\r\nUID:pochade-'+Date.now()+'-'+i+'\r\nDTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z\r\nDTSTART:'+icsT(p,e.dt)+'\r\nDURATION:PT5M\r\nSUMMARY:'+esc(e.t)+'\r\nDESCRIPTION:'+esc(e.b)+'\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:'+esc(e.t)+'\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\n';});
+  s+='END:VCALENDAR\r\n';
+  const a=document.createElement('a');a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(s);a.download='pochade_avvisi.ics';document.body.appendChild(a);a.click();a.remove();}
+let timers=[];
+function toast(t,b){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.style.cssText='position:fixed;left:12px;right:12px;top:12px;z-index:9;background:#13242e;color:#fff;border-radius:12px;padding:12px 14px;font-size:16px;box-shadow:0 6px 20px rgba(0,0,0,.25)';el.onclick=()=>el.remove();document.body.appendChild(el);}el.innerHTML='<b>'+t+'</b><br>'+b;}
+async function armNotifs(E){if(!E)return;const {p,evs}=E;timers.forEach(clearTimeout);timers=[];let reg=null;
+  try{if('Notification' in window&&Notification.permission!=='granted')await Notification.requestPermission();if('serviceWorker' in navigator&&!inClaudeNow())reg=await navigator.serviceWorker.register('sw.js');}catch(e){}
+  const base=new Date(p.y,p.m-1,p.d,0,0,0).getTime();let n=0;
+  evs.forEach(e=>{const at=base+(p.clock+e.dt)*3600000-Date.now();if(at<0)return;n++;timers.push(setTimeout(()=>{toast(e.t,e.b);try{if(reg&&Notification.permission==='granted')reg.showNotification(e.t,{body:e.b});}catch(x){}},at));});
+  $('#notifmsg').textContent=n?n+' avvisi programmati. Funzionano solo con l\'app aperta e lo schermo acceso: per sicurezza usa anche il Calendario.':'Gli orari di questa sessione sono già passati.';}
+// --- motivi salvati
+const MK='pochade_motifs';
+const motifs=()=>{try{return JSON.parse(localStorage.getItem(MK)||'[]')}catch(e){return[]}};
+function setMotifs(a){try{localStorage.setItem(MK,JSON.stringify(a));return true}catch(e){return false}}
+function saveMotif(p){const pl=window.__currentPlace&&window.__currentPlace();if(!pl){$('#mdays').textContent='Posizione non disponibile.';return;}
+  const m={id:Date.now(),name:($('#mname').value||'Motivo').trim(),date:[p.y,p.m,p.d],clock:p.clock,dur:p.dur,sky:p.sky,az:p.viewAz,place:pl};
+  const a=motifs();a.unshift(m);if(!setMotifs(a.slice(0,12))){$('#mdays').textContent='Memoria del telefono piena: cancella un motivo vecchio.';return;}
+  $('#msave').textContent='Salvato';$('#msave').disabled=true;listMotifs();nextDays(m,$('#mdays'));}
+function listMotifs(){const a=motifs(),el=$('#motifs');if(!a.length){el.innerHTML='';return;}
+  el.innerHTML='<h2>I tuoi motivi</h2>'+a.map(m=>`<div class="row" style="margin-bottom:6px"><button class="sensor" data-open="${m.id}" style="margin:0;text-align:left">📌 ${m.name.replace(/</g,'&lt;')}</button><button class="sensor" data-del="${m.id}" style="flex:0 0 46px;margin:0" aria-label="Cancella">✕</button></div>`).join('')+'<div style="height:10px"></div>';
+  el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openMotif(+b.dataset.open));
+  el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{setMotifs(motifs().filter(m=>m.id!==+b.dataset.del));listMotifs();});}
+function openMotif(id){const m=motifs().find(x=>x.id===id);if(!m)return;
+  restoreMap();$('#form').style.display='none';$('.sub').style.display='none';$('#again').style.display='flex';
+  $('#out').innerHTML=`<div class="card"><h2>${m.name.replace(/</g,'&lt;')}</h2><p class="note" style="margin:0 0 8px">Prima seduta: ${m.date[2]}/${m.date[1]}, ${fmt(m.clock)}–${fmt(m.clock+m.dur)}, cielo ${({sereno:'sereno',velato:'velato',coperto:'nuvoloso'})[m.sky]}.</p><div id="mdays"></div></div>`;
+  nextDays(m,$('#mdays'));window.scrollTo({top:0});}
+const WD=['dom','lun','mar','mer','gio','ven','sab'];
+async function nextDays(m,el){el.innerHTML='<p class="note">Calcolo i prossimi giorni…</p>';
+  const pl=m.place,bs=CITY.parse(pl.json,pl.lat0,pl.lon0,12),ll=CITY.toLatLon(pl.lat0,pl.lon0)(pl.easel[0],pl.easel[1]);
+  const hC=CITY.horizon(bs,pl.easel[0],pl.easel[1],1.5),hS=CITY.horizon(bs,pl.subject[0],pl.subject[1],1.0);
+  let W=null;try{const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${ll[0].toFixed(3)}&longitude=${ll[1].toFixed(3)}&hourly=cloud_cover,precipitation_probability,wind_gusts_10m&timezone=auto&forecast_days=8`);if(r.ok)W=await r.json();}catch(e){}
+  await new Promise(r=>setTimeout(r,20));
+  const now=new Date();let rows='';
+  for(let k=0;k<8;k++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+k);const y=d.getFullYear(),mo=d.getMonth()+1,da=d.getDate();
+    const pp={y,m:mo,d:da,clock:9,lat:ll[0],lon:ll[1],dur:2,sky:'sereno',viewAz:m.az,horizonC:hC,horizonS:hS};
+    const wins=PLAN.ssDay(pp).wins;const ds=y+'-'+pad(mo)+'-'+pad(da);
+    const hrs=(a,b)=>{if(!W||!W.hourly)return null;const out=[];W.hourly.time.forEach((t,i)=>{if(t.startsWith(ds)){const h=+t.slice(11,13);if(h>=Math.floor(a)&&h<Math.ceil(b))out.push(i);}});return out.length?out:null;};
+    const label=`<b>${WD[d.getDay()]} ${da}/${mo}</b>`;
+    if(!wins.length){rows+=`<div class="mv" style="border-color:#c9ced1;background:#f4f4f4">${label} · nessuna fascia buona in sight size</div>`;continue;}
+    wins.forEach(w=>{const ix=hrs(w.a,w.b);let met='meteo non disponibile',sky=null,same=false,warn='';
+      if(ix){const H=W.hourly,avg=a=>Math.round(ix.reduce((s,i)=>s+(a[i]||0),0)/ix.length),mx=a=>Math.round(Math.max(...ix.map(i=>a[i]||0)));
+        const cc=avg(H.cloud_cover),pr=mx(H.precipitation_probability),gu=mx(H.wind_gusts_10m);sky=cc<25?'sereno':cc<70?'velato':'coperto';
+        met=`${sky==='sereno'?'☀️':sky==='velato'?'🌤':'☁️'} nuvole ${cc}% · pioggia ${pr}% · raffiche ${gu} km/h`;if(gu>=35)warn=' ⚠️ vento';if(pr>=50)warn+=' ⚠️ pioggia';}
+      same=sky===m.sky&&w.a<=m.clock+0.01&&w.b>=m.clock+m.dur-0.01;
+      rows+=`<div class="mv" style="border-color:${same?'var(--ok)':sky==='coperto'?'#9aa':'var(--warn)'};background:${same?'#eef7f0':'#fff'}">${label} · dalle ${fmt(w.a)} alle ${fmt(w.b)}${same?' · <b style="color:var(--ok)">stessa luce della prima seduta</b>':''}<br><span class="note">${met}${warn}</span><br><button class="small" data-prep="${ds}|${Math.max(w.a,Math.min(m.clock,w.b-0.5))}">Prepara questa seduta</button></div>`;});}
+  el.innerHTML=rows+(W?'':'<p class="note">Previsioni non disponibili in questo momento.</p>')+'<p class="note">Fasce calcolate con il cielo sereno; il meteo dice se quel giorno lo sarà. In verde i giorni con la stessa luce della prima seduta.</p>';
+  el.querySelectorAll('[data-prep]').forEach(b=>b.onclick=async()=>{const [ds,c]=b.dataset.prep.split('|');$('#date').value=ds;const cc=+c;$('#time').value=pad(Math.floor(cc))+':'+pad(Math.round((cc%1)*60));
+    document.querySelectorAll('#dur button').forEach(x=>x.classList.toggle('on',+x.dataset.v===m.dur));
+    if(window.__openPlace)await window.__openPlace(m.place);
+    restoreMap();$('#out').innerHTML='';$('#again').style.display='none';$('#form').style.display='';$('.sub').style.display='';
+    $('#date').dispatchEvent(new Event('change'));showStep(1);});}
+listMotifs();
 window.__run=p=>{const r=PLAN.schedule(p),day=PLAN.ssDay(p);render(p,r,day);return r;};
 })();
 </script>
@@ -1080,6 +1175,8 @@ async function weather() {
 }
 window.__weather = () => weather();
 window.__mapApi = () => map;
+window.__currentPlace = () => { const C = window.CITYSTATE; return C && C.easel && C.subject ? { lat0: C.lat0, lon0: C.lon0, json: C.json, easel: C.easel, subject: C.subject } : null; };
+window.__openPlace = async pl => { await show(pl.lat0, pl.lon0, pl.json, 'Motivo salvato'); map.placeAt(pl.easel, pl.subject); placed(pl.easel, pl.subject); };
 window.__mapShown = () => { updateSun(); if (map) map.render(); };
 const wLater = () => { clearTimeout(wTimer); wTimer = setTimeout(() => { skyManual = false; weather(); }, 400); };
 ['#date', '#time'].forEach(q => $(q).addEventListener('change', wLater)); $('#dur').addEventListener('click', wLater); $('#now').addEventListener('click', wLater);
