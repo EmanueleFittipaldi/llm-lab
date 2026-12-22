@@ -42,7 +42,7 @@ input:focus,select:focus{outline:none;border-color:var(--ink)}
 #zoombtns{position:absolute;top:50px;right:8px;display:flex;flex-direction:column;gap:6px}
 #zoombtns button{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--ink);background:var(--card);font:700 22px/1 -apple-system,sans-serif;color:var(--ink);padding:0;cursor:pointer}
 #map.inres #maptip{display:none}
-#maptip{position:absolute;left:8px;bottom:8px;right:52px;background:rgba(255,255,255,.88);border-radius:8px;padding:4px 8px;font-size:12px;line-height:1.3;pointer-events:none}
+#maptip{position:absolute;left:8px;bottom:8px;right:56px;background:var(--card);background:color-mix(in srgb,var(--card) 88%,transparent);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:13px;line-height:1.35;pointer-events:none}#maptip:empty{display:none}
 .osm{font-size:11px;color:var(--soft);margin-top:4px}
 .step{display:none}.step.on{display:block}
 #wzhead{margin-bottom:12px}#wzdots{display:flex;gap:6px;margin-bottom:4px}#wzdots i{flex:1;height:5px;border-radius:3px;background:var(--line)}#wzdots i.done{background:var(--mag)}
@@ -1176,7 +1176,7 @@ function placed(e, s) {
   const az = Math.round(((Math.atan2(s[0] - e[0], -(s[1] - e[1])) * 180 / Math.PI) + 360) % 360);
   $('#az').value = az; try { localStorage.setItem('pochade_az', az); } catch (x) {}
   const dd = Math.round(Math.hypot(s[0] - e[0], s[1] - e[1]));
-  $('#maptip').textContent = `Cavalletto qui. Guardi verso ${az}°, soggetto a ${dd} m. Per spostarlo: "Metti il cavalletto" e trascina.`;
+  $('#maptip').textContent = `📍 Cavalletto · guardi verso ${az}° · soggetto a ${dd} m`;
   window.__cityChanged();
 }
 async function show(lat0, lon0, json, label, here) {
