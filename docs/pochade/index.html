@@ -3,14 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Pochade sul campo</title>
+<title>Luce Giusta</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Pochade">
+<meta name="apple-mobile-web-app-title" content="Luce Giusta">
 <meta name="theme-color" content="#fbfbf2">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
-:root{--land:#fbfbf2;--ink:#13242e;--soft:#5d6b72;--line:#d9d9cc;--brown:#a8551b;--mag:#d6127e;--sea:#bfe3ee;--ok:#2f8f4e;--warn:#e0a400;--bad:#c8372d;--card:#fff}
+:root{color-scheme:light dark;--land:#fbfbf2;--ink:#13242e;--soft:#5d6b72;--line:#d9d9cc;--brown:#a8551b;--mag:#d6127e;--sea:#bfe3ee;--ok:#2f8f4e;--warn:#e0a400;--bad:#c8372d;--card:#fff;--field:#fff;--onink:#fff;--magtint:#fdf0f7;--warntint:#fff6dd;--warnline:#f0d58a;--mapbg:#eef0ea;--tint:#f1f3f4;--mute:#c9ced1;--disk:#f4f4e8;--oktint:#eef7f0;--halo:#fbfbf3;--subj:#1d7fa6}
+@media (prefers-color-scheme:dark){:root{--land:#0e1519;--ink:#e6ebee;--soft:#98a6ad;--line:#2d3b43;--brown:#eba26a;--mag:#ff4fa8;--sea:#1f4d5e;--ok:#3fae63;--warn:#e9b724;--bad:#f0645a;--card:#172127;--field:#1d2930;--onink:#0e1519;--magtint:#3a1529;--warntint:#3a2f0f;--warnline:#6b5417;--mapbg:#1b2328;--tint:#222e35;--mute:#3c4a52;--disk:#1f2a30;--oktint:#16301f;--halo:#172127;--subj:#5fb8dc}}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--land);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:560px;margin:0 auto;padding:14px 14px 60px}
@@ -18,34 +19,38 @@ h1{font-size:24px;margin:6px 0 2px;letter-spacing:-.01em}
 .sub{color:var(--soft);font-size:14px;margin:0 0 14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
 .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--brown);margin:0 0 10px}
+.how summary{cursor:pointer;list-style:none}.how summary::-webkit-details-marker{display:none}.how h3{font-size:16px;margin:16px 0 4px}.how p,.how li{font-size:15px;line-height:1.5;margin:6px 0}.how ul{padding-left:20px;margin:4px 0}
 label.f{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
 label.f:first-of-type{margin-top:0}
 .hint{color:var(--soft);font-size:13px;font-weight:400}
-input,select{font:inherit;color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:46px;color-scheme:light}
+input,select{font:inherit;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:46px}
+*,*::before,*::after{box-sizing:border-box}
+input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left;line-height:24px}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
 input:focus,select:focus{outline:none;border-color:var(--ink)}
 .row{display:flex;gap:8px}.row>*{flex:1;min-width:0}
 .seg{display:flex;border:1.5px solid var(--ink);border-radius:10px;overflow:hidden}
-.seg button{flex:1;font:inherit;font-size:15px;background:#fff;color:var(--ink);border:0;border-left:1.5px solid var(--ink);padding:10px 4px;min-height:46px;cursor:pointer}
+.seg button{flex:1;font:inherit;font-size:15px;background:var(--card);color:var(--ink);border:0;border-left:1.5px solid var(--ink);padding:10px 4px;min-height:46px;cursor:pointer}
 .seg button:first-child{border-left:0}
-.seg button.on{background:var(--ink);color:#fff;font-weight:600}
-.sensor{display:block;width:100%;font:inherit;font-size:16px;font-weight:600;background:#fff;color:var(--ink);border:1.5px solid var(--ink);border-radius:10px;padding:11px;margin:8px 0 0;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--onink);font-weight:600}
+.sensor{display:block;width:100%;font:inherit;font-size:16px;font-weight:600;background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:10px;padding:11px;margin:8px 0 0;cursor:pointer}
 #cmp{display:none;text-align:center;margin-top:8px}#cmp .deg{font-size:40px;font-weight:800;font-variant-numeric:tabular-nums}
 #mapwrap{display:none;margin-top:4px}
-#map{position:relative;width:100%;height:360px;border-radius:12px;overflow:hidden;border:1.5px solid var(--line);touch-action:none;background:#eef0ea}
+#map{position:relative;width:100%;height:360px;border-radius:12px;overflow:hidden;border:1.5px solid var(--line);touch-action:none;background:var(--mapbg)}
 #map canvas{display:block}
-#north{position:absolute;top:8px;right:10px;cursor:pointer;width:34px;height:34px;border-radius:50%;background:#fff;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:var(--brown);z-index:2}
+#north{position:absolute;top:8px;right:10px;cursor:pointer;width:34px;height:34px;border-radius:50%;background:var(--card);border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:var(--brown);z-index:2}
 #zoombtns{position:absolute;top:50px;right:8px;display:flex;flex-direction:column;gap:6px}
-#zoombtns button{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--ink);background:#fff;font:700 22px/1 -apple-system,sans-serif;color:var(--ink);padding:0;cursor:pointer}
+#zoombtns button{width:38px;height:38px;border-radius:10px;border:1.5px solid var(--ink);background:var(--card);font:700 22px/1 -apple-system,sans-serif;color:var(--ink);padding:0;cursor:pointer}
 #map.inres #maptip{display:none}
 #maptip{position:absolute;left:8px;bottom:8px;right:52px;background:rgba(255,255,255,.88);border-radius:8px;padding:4px 8px;font-size:12px;line-height:1.3;pointer-events:none}
 .osm{font-size:11px;color:var(--soft);margin-top:4px}
 .step{display:none}.step.on{display:block}
 #wzhead{margin-bottom:12px}#wzdots{display:flex;gap:6px;margin-bottom:4px}#wzdots i{flex:1;height:5px;border-radius:3px;background:var(--line)}#wzdots i.done{background:var(--mag)}
 .wznav{display:flex;gap:10px;margin-top:18px}.wznav button,#again button{flex:1;font:inherit;font-size:17px;font-weight:700;border-radius:12px;padding:13px;cursor:pointer}
-.back{background:#fff;color:var(--ink);border:1.5px solid var(--ink)}.next{background:var(--ink);color:#fff;border:0}.next:disabled{opacity:.35}
+.back{background:var(--card);color:var(--ink);border:1.5px solid var(--ink)}.next{background:var(--ink);color:var(--onink);border:0}.next:disabled{opacity:.35}
 #again{margin:0 0 14px;display:flex}
 .dirs{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:6px}
-.dirs button{font:inherit;font-size:13px;font-weight:600;padding:8px 0;border:1.5px solid var(--line);background:#fff;border-radius:8px;color:var(--ink)}
+.dirs button{font:inherit;font-size:13px;font-weight:600;padding:8px 0;border:1.5px solid var(--line);background:var(--card);border-radius:8px;color:var(--ink)}
 .go{display:block;width:100%;font:inherit;font-size:19px;font-weight:700;background:var(--mag);color:#fff;border:0;border-radius:12px;padding:15px;margin-top:16px;cursor:pointer}
 .small{font:inherit;font-size:14px;background:none;border:0;color:var(--mag);text-decoration:underline;padding:4px 0;cursor:pointer}
 .big{font-size:21px;font-weight:700;line-height:1.3;margin:0 0 8px}
@@ -58,9 +63,9 @@ ul.steps{margin:6px 0 0;padding-left:20px}ul.steps li{margin:4px 0}
 .legend{font-size:13px;color:var(--soft);margin-top:8px}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin:0 4px -1px 10px}
 .legend i:first-child{margin-left:0}
-.mv{border-left:4px solid var(--mag);padding:6px 10px;margin:8px 0;background:#fdf0f7;border-radius:0 8px 8px 0}
+.mv{border-left:4px solid var(--mag);padding:6px 10px;margin:8px 0;background:var(--magtint);border-radius:0 8px 8px 0}
 .note{font-size:14px;color:var(--soft)}
-.warn{background:#fff6dd;border:1px solid #f0d58a;border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0 0}
+.warn{background:var(--card)6dd;border:1px solid #f0d58a;border-radius:10px;padding:10px 12px;font-size:15px;margin:10px 0 0}
 #busy{display:none;text-align:center;color:var(--soft);padding:16px}
 details summary{cursor:pointer;font-weight:600}
 .k{font-variant-numeric:tabular-nums}
@@ -68,7 +73,7 @@ details summary{cursor:pointer;font-weight:600}
 </head>
 <body>
 <main>
-<h1>Pochade sul campo</h1>
+<h1>Luce Giusta</h1>
 <p class="sub">Quando dipingere in sight size, e come girare la pochade quando non si può.</p>
 
 <div class="card" id="form">
@@ -80,7 +85,7 @@ details summary{cursor:pointer;font-weight:600}
     <div><label class="f" for="date">Data</label><input id="date" type="date"></div>
     <div><label class="f" for="time">Inizio</label><input id="time" type="time"></div>
   </div>
-  <button class="small" id="now">Adesso</button>
+  <button class="sensor" id="now">🕘 Adesso</button>
   <label class="f">Quanto vuoi dipingere</label>
   <div class="seg" id="dur"><button data-v="1">1 ora</button><button data-v="2" class="on">2 ore</button><button data-v="3">3 ore</button></div>
 
@@ -90,15 +95,15 @@ details summary{cursor:pointer;font-weight:600}
   <h2>2 · Dove dipingi</h2>
   <div id="citynote" class="note" style="display:none">La posizione e la mappa degli edifici funzionano nella versione sul web: <a href="https://emanuelefittipaldi.github.io/llm-lab/pochade/" target="_blank">apri l'app</a>.</div>
   <div id="cityui">
-  <div class="seg" id="locmode"><button data-v="here" class="on">📍 Dove sono</button><button data-v="search">🔎 Cerca un indirizzo</button></div>
+  <div class="seg" id="locmode"><button data-v="here" class="on">📍 Dove sono</button><button data-v="search">🔎 Cerca indirizzo</button></div>
   <div class="row" id="searchrow" style="display:none;margin-top:8px"><input id="addr" type="search" placeholder="Via, piazza, città" enterkeyhint="search"><button class="sensor" id="addrgo" style="flex:0 0 90px;margin:0">Cerca</button></div>
   <div class="hint" id="citymsg" style="margin-top:6px"></div>
   <div id="mapwrap">
-    <div class="seg" id="mmode" style="margin:8px 0"><button data-v="pan" class="on">✋ Muovi la mappa</button><button data-v="place">📍 Metti il cavalletto</button></div>
+    <div class="seg" id="mmode" style="margin:8px 0"><button data-v="pan" class="on">✋ Muovi</button><button data-v="place">📍 Metti il cavalletto</button></div>
     <div id="map"><div id="north">N</div><div id="zoombtns"><button id="zin" aria-label="Avvicina">+</button><button id="zout" aria-label="Allontana">−</button><button id="rl" aria-label="Ruota a sinistra">↺</button><button id="rr" aria-label="Ruota a destra">↻</button><button id="tl" aria-label="Inclina" style="font-size:13px">3D</button></div><div id="maptip">Cerco la tua posizione…</div></div>
     <div class="hint" style="margin-top:4px">Per il soggetto: "Metti il cavalletto", tocca dove sei e trascina verso il motivo. Due dita: zoom e rotazione; N rimette il nord in alto, 3D inclina la vista.</div>
     <button class="sensor geo-only" id="cbtn">🧭 Usa la direzione in cui guardi</button>
-    <div id="cmp"><div class="hint">Tieni il telefono in piano, con la parte alta puntata verso il soggetto</div><div class="deg" id="cdeg">–</div><button class="sensor" id="cfix" style="background:var(--ink);color:#fff">Usa questa direzione</button></div>
+    <div id="cmp"><div class="hint">Tieni il telefono in piano, con la parte alta puntata verso il soggetto</div><div class="deg" id="cdeg">–</div><button class="sensor" id="cfix" style="background:var(--ink);color:var(--onink)">Usa questa direzione</button></div>
     <label class="f" for="mtime">Ombre sulla mappa alle <span id="mtimel" class="k"></span></label>
     <input id="mtime" type="range" min="0" max="12" step="1" value="0" style="padding:0;min-height:30px">
     <input type="hidden" id="defh" value="12">
@@ -126,6 +131,10 @@ details summary{cursor:pointer;font-weight:600}
 </main>
 
 <script>
+const K={};function readTheme(){const cs=getComputedStyle(document.documentElement);for(const n of ['ink','soft','brown','sea','mag','disk','card','line','warn','halo','bad','ok','subj','mute','land'])K[n]=cs.getPropertyValue('--'+n).trim();K.dark=matchMedia('(prefers-color-scheme: dark)').matches;}readTheme();
+window.__rerender=()=>{const sl=document.getElementById('aslider');if(sl)sl.dispatchEvent(new Event('input'));};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTheme();window.__mapApi&&window.__mapApi()&&window.__mapApi().setDark&&window.__mapApi().setDark(K.dark);window.__rerender&&window.__rerender();});
+
 /* Modello fisico "Pochade box e sole" — usato sia dal laboratorio 3D (browser) sia dagli esperimenti (node).
    Convenzioni: x = est, y = su, z = sud. Azimut da nord in senso orario, gradi. */
 (function (root) {
@@ -715,24 +724,24 @@ function planSVG(p,r){
   const sx=cx+Math.sin(rel)*R*0.92, sy=cy-Math.cos(rel)*R*0.92, up=r.sun0.el>0;
   const nr=(-p.viewAz)*Math.PI/180, nn=(Math.abs(Math.sin(nr))<0.35&&Math.cos(nr)>0)?nr+0.5:nr, nx=cx+Math.sin(nn)*(R-14), ny=cy-Math.cos(nn)*(R-14);
   let s=`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,sans-serif">`;
-  s+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="#f4f4e8" stroke="#d9d9cc"/>`;
-  s+=`<text x="${nx}" y="${ny+5}" text-anchor="middle" font-size="15" font-weight="700" fill="#a8551b">N</text>`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${K.disk}" stroke="${K.line}"/>`;
+  s+=`<text x="${nx}" y="${ny+5}" text-anchor="middle" font-size="15" font-weight="700" fill="${K.brown}">N</text>`;
   // soggetto
-  s+=`<line x1="${cx}" y1="${cy-24}" x2="${cx}" y2="${cy-R+30}" stroke="#13242e" stroke-width="2" stroke-dasharray="5 5"/>`;
-  s+=`<rect x="${cx-34}" y="${cy-R+6}" width="68" height="24" rx="5" fill="#bfe3ee" stroke="#13242e"/><text x="${cx}" y="${cy-R+23}" text-anchor="middle" font-size="13" fill="#13242e">soggetto</text>`;
+  s+=`<line x1="${cx}" y1="${cy-24}" x2="${cx}" y2="${cy-R+30}" stroke="${K.ink}" stroke-width="2" stroke-dasharray="5 5"/>`;
+  s+=`<rect x="${cx-34}" y="${cy-R+6}" width="68" height="24" rx="5" fill="${K.sea}" stroke="${K.ink}"/><text x="${cx}" y="${cy-R+23}" text-anchor="middle" font-size="13" fill="${K.ink}">soggetto</text>`;
   // raggio di sole
-  if(up&&p.sky==='sereno'){s+=r.shadeC?`<line x1="${sx}" y1="${sy}" x2="${(sx+cx)/2}" y2="${(sy+cy)/2}" stroke="#e0a400" stroke-width="3" opacity=".55"/><text x="${(sx+cx)/2}" y="${(sy+cy)/2-8}" text-anchor="middle" font-size="11" fill="#5d6b72">edificio: tela in ombra</text>`:`<line x1="${sx}" y1="${sy}" x2="${cx}" y2="${cy}" stroke="#e0a400" stroke-width="3" opacity=".55"/>`;}
-  s+=`<circle cx="${sx}" cy="${sy}" r="15" fill="${up?'#ffc928':'#9aa'}" stroke="#a8551b" stroke-width="1.5"/>`;
-  s+=`<text x="${sx}" y="${sy+(sy<cy-R*0.5?32:-22)}" text-anchor="middle" font-size="12" fill="#13242e">sole ${up?Math.round(r.sun0.el)+'° alto':'tramontato'}</text>`;
+  if(up&&p.sky==='sereno'){s+=r.shadeC?`<line x1="${sx}" y1="${sy}" x2="${(sx+cx)/2}" y2="${(sy+cy)/2}" stroke="${K.warn}" stroke-width="3" opacity=".55"/><text x="8" y="${H-26}" text-anchor="start" font-size="12" font-weight="700" fill="${K.soft}" stroke="${K.halo}" stroke-width="4" paint-order="stroke">tela all'ombra di un edificio</text>`:`<line x1="${sx}" y1="${sy}" x2="${cx}" y2="${cy}" stroke="${K.warn}" stroke-width="3" opacity=".55"/>`;}
+  s+=`<circle cx="${sx}" cy="${sy}" r="15" fill="${up?'#ffc928':'var(--soft)'}" stroke="${K.brown}" stroke-width="1.5"/>`;
+  s+=`<text x="${sx}" y="${sy+(sy<cy-R*0.5?32:-22)}" text-anchor="middle" font-size="12" fill="${K.ink}">sole ${up?Math.round(r.sun0.el)+'° alto':'tramontato'}</text>`;
   // pittore
-  s+=`<circle cx="${cx}" cy="${cy+40}" r="13" fill="#5d6b72"/><text x="${cx}" y="${cy+70}" text-anchor="middle" font-size="12" fill="#5d6b72">tu</text>`;
+  s+=`<circle cx="${cx}" cy="${cy+40}" r="13" fill="${K.soft}"/><text x="${cx}" y="${cy+70}" text-anchor="middle" font-size="12" fill="${K.soft}">tu</text>`;
   // scatola: faccia della tela verso il pittore, ruotata di yaw
-  s+=`<g transform="translate(${cx} ${cy+6}) rotate(${yaw})"><rect x="-30" y="-4" width="60" height="8" fill="#a8551b"/><rect x="-30" y="4" width="60" height="3.5" fill="#d6127e"/><line x1="0" y1="8" x2="0" y2="24" stroke="#d6127e" stroke-width="2"/><path d="M-4 20 L0 27 L4 20" fill="none" stroke="#d6127e" stroke-width="2"/></g>`;
-  if(Math.round(yaw)){s+=`<text x="${cx+(yaw>0?-48:48)}" y="${cy+12}" text-anchor="middle" font-size="13" font-weight="700" fill="#d6127e">${Math.abs(Math.round(yaw))}°</text>`;}
-  if(r.time){s+=`<text x="10" y="22" font-size="20" font-weight="800" fill="#13242e">${r.time}</text>`;}
-  if(r.tilt!=null){s+=`<text x="${W-10}" y="22" text-anchor="end" font-size="12" fill="#13242e">coperchio ${r.tilt>0?'indietro '+r.tilt+'°':r.tilt<0?'avanti '+(-r.tilt)+'°':'verticale'}</text>`;}
-  if(r.status){s+=`<rect x="${W-108}" y="30" width="98" height="20" rx="10" fill="${r.status[1]}"/><text x="${W-59}" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${r.status[0]}</text>`;}
-  s+=`<text x="10" y="${H-8}" font-size="11" fill="#5d6b72">Vista dall'alto. In magenta la faccia dipinta della tela.</text></svg>`;
+  s+=`<g transform="translate(${cx} ${cy+6}) rotate(${yaw})"><rect x="-30" y="-4" width="60" height="8" fill="${K.brown}"/><rect x="-30" y="4" width="60" height="3.5" fill="${K.mag}"/><line x1="0" y1="8" x2="0" y2="24" stroke="${K.mag}" stroke-width="2"/><path d="M-4 20 L0 27 L4 20" fill="none" stroke="${K.mag}" stroke-width="2"/></g>`;
+  if(Math.round(yaw)){s+=`<text x="${cx+(yaw>0?-48:48)}" y="${cy+12}" text-anchor="middle" font-size="13" font-weight="700" fill="${K.mag}">${Math.abs(Math.round(yaw))}°</text>`;}
+  if(r.time){s+=`<text x="10" y="22" font-size="20" font-weight="800" fill="${K.ink}">${r.time}</text>`;}
+  if(r.tilt!=null){s+=`<text x="${W-10}" y="22" text-anchor="end" font-size="12" fill="${K.ink}">coperchio ${r.tilt>0?'indietro '+r.tilt+'°':r.tilt<0?'avanti '+(-r.tilt)+'°':'verticale'}</text>`;}
+  if(r.status){s+=`<rect x="${W-108}" y="30" width="98" height="20" rx="10" fill="${r.status[1]}"/><text x="${W-59}" y="44" text-anchor="middle" font-size="11" font-weight="700" fill="${K.card}">${r.status[0]}</text>`;}
+  s+=`<text x="10" y="${H-8}" font-size="11" fill="${K.soft}">Vista dall'alto. In magenta la faccia dipinta della tela.</text></svg>`;
   return s;
 }
 
@@ -742,6 +751,36 @@ function bestWindow(day){
   return best;
 }
 
+const HOW=`<details class="card how"><summary><h2 style="display:inline">Come ragiona l'app</h2><span class="hint"> · tocca per leggere</span></summary>
+<h3>1 · L'idea di fondo</h3>
+<p>Per dipingere i valori giusti, la tela deve ricevere <b>più o meno la stessa luce del soggetto</b>. Se la tela è più illuminata del soggetto, i colori sulla tela ti sembrano più chiari di quanto sono: per pareggiarli li scurisci, e a casa il quadro risulta <b>troppo scuro</b>. Se la tela è più in ombra del soggetto succede il contrario, e il quadro esce <b>troppo chiaro</b>.</p>
+<p>L'app misura lo scarto in <b>stop</b>: 1 stop vuol dire luce doppia o metà. Sotto circa ⅓ di stop la differenza è trascurabile: è la luce giusta, il verde nelle barre.</p>
+<h3>2 · Il sole e il cielo</h3>
+<p>La posizione del sole, cioè la direzione e l'altezza sull'orizzonte, viene calcolata da data, ora (con l'ora legale) e coordinate del cavalletto. Il cielo arriva dalle previsioni di Open-Meteo: nuvole sotto il 25% = sereno, fino al 70% velato, oltre nuvoloso. Col cielo nuvoloso la luce arriva quasi uguale da tutte le parti, quindi l'orientamento conta poco.</p>
+<h3>3 · Quanta luce prende la tela, e quanta il soggetto</h3>
+<p>Per la tela e per il soggetto l'app somma tre cose:</p>
+<ul><li>il <b>sole diretto</b>, che dipende dall'angolo con cui colpisce la superficie: in pieno è il massimo, di taglio è poco, da dietro è zero (legge del coseno);</li>
+<li>la <b>luce del cielo</b> che quella superficie vede;</li>
+<li>il <b>riflesso del terreno</b>.</li></ul>
+<p>Poi confronta le due quantità. Tiene conto anche del fatto che l'occhio compensa in parte la differenza: questo valore è una stima, non è misurato. Infine aggiunge una penalità quando la pittura fresca può specchiare il sole o il cielo luminoso, perché il riflesso vela i colori.</p>
+<h3>4 · Le ombre degli edifici</h3>
+<p>Gli edifici arrivano da Overture Maps, oppure da OpenStreetMap se Overture non risponde. Attorno al cavalletto e attorno al soggetto l'app calcola il "profilo" dei tetti in tutte le direzioni, a settori di 2°. Se in quella direzione il sole è più basso del profilo, quel punto è in ombra. È così che sa, quarto d'ora per quarto d'ora, se la tela o il soggetto sono al sole.</p>
+<h3>5 · Sight size e fascia consigliata</h3>
+<p>Prima prova sempre il sight size: pochade parallela al soggetto, con il coperchio inclinato da 10° in avanti a 25° indietro. Se una di queste inclinazioni dà la luce giusta, quel momento è "sight size" (pieno verde). Ripetendo il calcolo ogni 15 minuti per tutta la giornata (dalle 5 alle 21) ottiene la <b>fascia consigliata</b>.</p>
+<h3>6 · Perché a volte ti dice di ruotare la pochade</h3>
+<p>Quando in sight size la luce non torna, prova a girare la faccia della tela fino a 60° a destra o a sinistra, a passi di 10°, e intanto cambia il coperchio. Sceglie la combinazione con lo scarto più piccolo.</p>
+<p><b>Cosa ottieni ruotando:</b> cambia l'angolo con cui il sole colpisce la tela. Se la giri verso il sole la tela prende più luce; se la giri via, il sole la prende di taglio e la luce cala. Negli esperimenti la situazione migliore è il sole che colpisce la tela a <b>35-60°</b>. Quando la tela è troppo in ombra, invece, la si porta un po' verso il sole.</p>
+<p><b>Cosa perdi:</b> il sight size. Tela e soggetto non stanno più sulla stessa linea di vista, quindi giri la testa e non puoi confrontare le misure direttamente.</p>
+<p>Per non farti girare la pochade di continuo, la nuova posizione viene proposta solo se migliora chiaramente. Se nessuna rotazione arriva alla luce giusta, l'app te lo dice e spiega il motivo, ad esempio "la pochade è all'ombra di un edificio e il soggetto no".</p>
+<h3>7 · "Blocca le ombre entro le…"</h3>
+<p>Da quando inizi, l'app segue la direzione e la lunghezza delle ombre che il sole proietta. L'ora indicata è il primo momento in cui la direzione è ruotata di più di 15° oppure la lunghezza è cambiata di più di un quarto. Dopo quell'ora il soggetto ha un'altra luce: conviene aver già fissato le ombre principali.</p>
+<h3>8 · Limiti</h3>
+<ul><li>Gli edifici senza altezza nei dati vengono considerati alti 12 m.</li>
+<li>Alberi, tende, balconi e muretti non ci sono.</li>
+<li>Il colore e la lucidità della pittura sono quelli medi.</li>
+<li>La compensazione dell'occhio è una stima.</li></ul>
+<p>Sul posto il controllo vero resta la <b>prova della spatola</b>: metti un po' di colore sulla spatola, tienila parallela alla tela e confrontala con il soggetto.</p>
+</details>`;
 function render(p,r,day){
   if(typeof restoreMap==='function')restoreMap();
   const st=r.steps, n=st.length-1, end=p.clock+p.dur, segs=r.segs;
@@ -756,8 +795,8 @@ function render(p,r,day){
   const lock=p.sky!=='coperto'&&r.sun0.el>3?PLAN.shadowLock(p):null;
   if(lock&&lock.dt<p.dur)sbar+=`<span style="position:absolute;top:-5px;bottom:-5px;left:calc(${lock.dt/p.dur*100}% - 1px);width:3px;background:#13242e;border-radius:2px"></span>`;
   sbar+=`</div><div class="ticks" style="margin:2px 8px 0">`;for(let i=0;i<=p.dur;i++)sbar+=`<span>${fmt(p.clock+i)}</span>`;sbar+=`</div>`;
-  const lockHtml=lock?(lock.why==='lente'||lock.dt>=p.dur?`<div class="mv" style="border-color:var(--ink);background:#f1f3f4">⏱ <b>Ombre stabili per tutta la sessione</b>: cambiano poco, puoi fissarle con calma.</div>`
-    :`<div class="mv" style="border-color:var(--ink);background:#f1f3f4">⏱ <b>Blocca le ombre entro le ${fmt(p.clock+lock.dt)}</b>: ${lockWhy(lock)}. Segnale subito con il disegno e non inseguirle. È la riga nera sulla barra.</div>`):'';
+  const lockHtml=lock?(lock.why==='lente'||lock.dt>=p.dur?`<div class="mv" style="border-color:var(--ink);background:var(--tint)">⏱ <b>Ombre stabili per tutta la sessione</b>: cambiano poco, puoi fissarle con calma.</div>`
+    :`<div class="mv" style="border-color:var(--ink);background:var(--tint)">⏱ <b>Blocca le ombre entro le ${fmt(p.clock+lock.dt)}</b>: ${lockWhy(lock)}. Segnale subito con il disegno e non inseguirle. È la riga nera sulla barra.</div>`):'';
   const anim=`<div class="card plan"><span class="verdict" style="background:${vcol}">${vtxt}</span><h2>Come cambia durante la sessione, ${fmt(p.clock)}–${fmt(end)}</h2>${lockHtml}<div id="anim"></div>
     <div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><button id="aplay" class="sensor" style="flex:0 0 56px;margin:10px 0 0;font-size:20px">▶</button><div style="flex:1;min-width:0">${sbar}<input id="aslider" type="range" min="0" max="${n}" step="0.01" value="0" style="padding:0;min-height:26px;width:100%;margin:0"></div></div>
     <div class="legend" style="margin-top:2px">verde = luce giusta · pieno = sight size · a righe = pochade ruotata</div>
@@ -771,7 +810,7 @@ function render(p,r,day){
     else if(g.mode==='rot'&&(prev.mode!=='rot'||prev.cfg.yaw!==g.cfg.yaw))b=yawTxt(g.cfg.yaw)+' '+tiltTxt(g.cfg.tilt);
     else if(prev.cfg.tilt!==g.cfg.tilt)b=tiltTxt(g.cfg.tilt);
     if(b)evs.push({dt:g.a,t:'Pochade: '+fmt(p.clock+g.a),b});});
-  window.__evs={p,evs};
+  evs.sort((a,b)=>a.dt-b.dt);window.__evs={p,evs};
   let tail=`<div class="card"><h2>Avvisi</h2>${evs.length?`<p style="margin:0 0 8px">${evs.map(e=>'<b>'+fmt(p.clock+e.dt)+'</b> · '+e.b).join('<br>')}</p>
     <button class="sensor" id="ics">📅 Metti gli avvisi nel Calendario</button><button class="sensor" id="notif">🔔 Avvisami anche qui, ad app aperta</button><div class="hint" id="notifmsg"></div>`:'<p class="note" style="margin:0">Nessun cambio da segnalare in questa sessione.</p>'}</div>`;
   tail+=`<div class="card"><h2>Riprendi il quadro in più sedute</h2><p class="note" style="margin:0 0 8px">Salva questo posto: l'app ti dirà nei prossimi giorni quando torna la stessa luce e che tempo farà.</p>
@@ -783,11 +822,11 @@ function render(p,r,day){
   h+=w.length?`<p class="big" style="font-size:19px">${w.map(x=>'dalle '+fmt(x.a)+' alle '+fmt(x.b)).join('<br>')}</p><p class="note" style="margin-top:0">Pochade parallela al soggetto, accanto a lui: luce giusta sulla tela e sul soggetto da questo punto${p.sky!=='sereno'?', con il cielo '+({velato:'velato',coperto:'nuvoloso'})[p.sky]:''}.</p>`
     :`<p class="big" style="font-size:19px">Oggi, da questo punto, il sight size non ha mai la luce giusta.</p><p class="note" style="margin-top:0">Serve ruotare la pochade (vedi sotto), oppure cambiare punto di vista.</p>`;
   const d0=5,d1=21.25; h+=`<div class="bar">`;
-  day.out.forEach(d=>{h+=`<div style="background:${!d.up?'#c9ced1':col(d.q)}"></div>`;});
+  day.out.forEach(d=>{h+=`<div style="background:${!d.up?'var(--mute)':col(d.q)}"></div>`;});
   h+=`<span style="position:absolute;top:-3px;bottom:-3px;left:${(p.clock-d0)/(d1-d0)*100}%;width:${p.dur/(d1-d0)*100}%;border:3px solid var(--ink);border-radius:6px"></span></div>`;
   h+=`<div class="ticks"><span>5</span><span>9</span><span>13</span><span>17</span><span>21</span></div>`;
-  h+=`<div class="legend"><i style="background:var(--ok)"></i>giusta <i style="background:var(--warn)"></i>quasi <i style="background:var(--bad)"></i>no <i style="background:#c9ced1"></i>niente sole · riquadro nero = la tua sessione</div></div>`;
-  h+=tail;
+  h+=`<div class="legend"><i style="background:var(--ok)"></i>giusta <i style="background:var(--warn)"></i>quasi <i style="background:var(--bad)"></i>no <i style="background:var(--mute)"></i>niente sole · riquadro nero = la tua sessione</div></div>`;
+  h+=tail+HOW;
   $('#out').innerHTML=h;
   // animazione: sole e pochade quarto d'ora per quarto d'ora (interpolati)
   const lerpAng=(a,b,f)=>{let d=((b-a+540)%360)-180;return a+d*f;};
@@ -863,7 +902,7 @@ showStep(0);
 // --- avvisi
 const icsT=(p,dt)=>{const c=p.clock+dt,hh=Math.floor(c),mm=Math.round((c-hh)*60);const H=hh+Math.floor(mm/60),M=mm%60;return ''+p.y+pad(p.m)+pad(p.d)+'T'+pad(H)+pad(M)+'00';};
 function downloadICS(E){if(!E)return;const {p,evs}=E;const esc=s=>s.replace(/[,;\\]/g,m=>'\\'+m);
-  let s='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Pochade sul campo//IT\r\n';
+  let s='BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Luce Giusta//IT\r\n';
   evs.forEach((e,i)=>{s+='BEGIN:VEVENT\r\nUID:pochade-'+Date.now()+'-'+i+'\r\nDTSTAMP:'+new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z\r\nDTSTART:'+icsT(p,e.dt)+'\r\nDURATION:PT5M\r\nSUMMARY:'+esc(e.t)+'\r\nDESCRIPTION:'+esc(e.b)+'\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:'+esc(e.t)+'\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\n';});
   s+='END:VCALENDAR\r\n';
   const a=document.createElement('a');a.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(s);a.download='pochade_avvisi.ics';document.body.appendChild(a);a.click();a.remove();}
@@ -907,13 +946,13 @@ async function nextDays(m,el){el.innerHTML='<p class="note">Calcolo i prossimi g
     const wins=PLAN.ssDay(pp).wins;const ds=y+'-'+pad(mo)+'-'+pad(da);
     const hrs=(a,b)=>{if(!W||!W.hourly)return null;const out=[];W.hourly.time.forEach((t,i)=>{if(t.startsWith(ds)){const h=+t.slice(11,13);if(h>=Math.floor(a)&&h<Math.ceil(b))out.push(i);}});return out.length?out:null;};
     const label=`<b>${WD[d.getDay()]} ${da}/${mo}</b>`;
-    if(!wins.length){rows+=`<div class="mv" style="border-color:#c9ced1;background:#f4f4f4">${label} · nessuna fascia buona in sight size</div>`;continue;}
+    if(!wins.length){rows+=`<div class="mv" style="border-color:var(--mute);background:var(--tint)">${label} · nessuna fascia buona in sight size</div>`;continue;}
     wins.forEach(w=>{const ix=hrs(w.a,w.b);let met='meteo non disponibile',sky=null,same=false,warn='';
       if(ix){const H=W.hourly,avg=a=>Math.round(ix.reduce((s,i)=>s+(a[i]||0),0)/ix.length),mx=a=>Math.round(Math.max(...ix.map(i=>a[i]||0)));
         const cc=avg(H.cloud_cover),pr=mx(H.precipitation_probability),gu=mx(H.wind_gusts_10m);sky=cc<25?'sereno':cc<70?'velato':'coperto';
         met=`${sky==='sereno'?'☀️':sky==='velato'?'🌤':'☁️'} nuvole ${cc}% · pioggia ${pr}% · raffiche ${gu} km/h`;if(gu>=35)warn=' ⚠️ vento';if(pr>=50)warn+=' ⚠️ pioggia';}
       same=sky===m.sky&&w.a<=m.clock+0.01&&w.b>=m.clock+m.dur-0.01;
-      rows+=`<div class="mv" style="border-color:${same?'var(--ok)':sky==='coperto'?'#9aa':'var(--warn)'};background:${same?'#eef7f0':'#fff'}">${label} · dalle ${fmt(w.a)} alle ${fmt(w.b)}${same?' · <b style="color:var(--ok)">stessa luce della prima seduta</b>':''}<br><span class="note">${met}${warn}</span><br><button class="small" data-prep="${ds}|${Math.max(w.a,Math.min(m.clock,w.b-0.5))}">Prepara questa seduta</button></div>`;});}
+      rows+=`<div class="mv" style="border-color:${same?'var(--ok)':sky==='coperto'?'var(--soft)':'var(--warn)'};background:${same?'var(--oktint)':'var(--card)'}">${label} · dalle ${fmt(w.a)} alle ${fmt(w.b)}${same?' · <b style="color:var(--ok)">stessa luce della prima seduta</b>':''}<br><span class="note">${met}${warn}</span><br><button class="small" data-prep="${ds}|${Math.max(w.a,Math.min(m.clock,w.b-0.5))}">Prepara questa seduta</button></div>`;});}
   el.innerHTML=rows+(W?'':'<p class="note">Previsioni non disponibili in questo momento.</p>')+'<p class="note">Fasce calcolate con il cielo sereno; il meteo dice se quel giorno lo sarà. In verde i giorni con la stessa luce della prima seduta.</p>';
   el.querySelectorAll('[data-prep]').forEach(b=>b.onclick=async()=>{const [ds,c]=b.dataset.prep.split('|');$('#date').value=ds;const cc=+c;$('#time').value=pad(Math.floor(cc))+':'+pad(Math.round((cc%1)*60));
     document.querySelectorAll('#dur button').forEach(x=>x.classList.toggle('on',+x.dataset.v===m.dur));
@@ -947,16 +986,17 @@ export function createMap(el, opts) {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(W(), Hh());
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   el.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(); scene.background = new THREE.Color('#eef0ea');
+  const scene = new THREE.Scene(); let dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); const PAL = d => d ? { bg: '#1b2328', ground: '#3a454c', b1: '#8f8a7e', b2: '#6c7378', edge: '#2a2f33', sky: '#8796a8', gnd: '#3c3a34' } : { bg: '#eef0ea', ground: '#ffffff', b1: '#e4dfd2', b2: '#cfd3d6', edge: '#8d8a80', sky: '#dfe8f2', gnd: '#a9a596' };
+  scene.background = new THREE.Color(PAL(dark).bg);
   const camera = new THREE.PerspectiveCamera(40, W() / Hh(), 1, 4000);
   camera.position.set(0, 330, 60); camera.lookAt(0, 0, 0);
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.screenSpacePanning = false; controls.maxPolarAngle = 70 * D; controls.minDistance = 40; controls.maxDistance = 900;
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
   controls.touches = { ONE: -1, TWO: -1 }; // il tocco lo gestiamo noi, come in Mappe
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: PAL(dark).ground }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const hemi = new THREE.HemisphereLight('#dfe8f2', '#a9a596', 0.75); scene.add(hemi);
+  const hemi = new THREE.HemisphereLight(PAL(dark).sky, PAL(dark).gnd, 0.75); scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff3dc', 2.6); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); const sc = sun.shadow.camera; sc.left = -350; sc.right = 350; sc.top = 350; sc.bottom = -350; sc.near = 1; sc.far = 2000; sun.shadow.bias = -0.0005;
   scene.add(sun); scene.add(sun.target);
@@ -977,13 +1017,13 @@ export function createMap(el, opts) {
 
   function setBuildings(bs) {
     scene.remove(group); group.traverse(o => { o.geometry && o.geometry.dispose(); }); group = new THREE.Group(); scene.add(group);
-    const mats = { altezza: new THREE.MeshLambertMaterial({ color: '#e4dfd2' }), piani: new THREE.MeshLambertMaterial({ color: '#e4dfd2' }), ipotesi: new THREE.MeshLambertMaterial({ color: '#cfd3d6' }) };
+    const mats = { altezza: new THREE.MeshLambertMaterial({ color: PAL(dark).b1 }), piani: new THREE.MeshLambertMaterial({ color: PAL(dark).b1 }), ipotesi: new THREE.MeshLambertMaterial({ color: PAL(dark).b2 }) }; curMats = mats;
     for (const b of bs) {
       const sh = new THREE.Shape(b.pts.map(([x, z]) => new THREE.Vector2(x, -z)));
       const depth = Math.max(0.5, b.h - b.mh);
       const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, b.mh, 0);
       const m = new THREE.Mesh(g, mats[b.src] || mats.altezza); m.castShadow = true; m.receiveShadow = true; group.add(m);
-      const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), new THREE.LineBasicMaterial({ color: '#8d8a80' })); group.add(e);
+      const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), edgeMat); group.add(e);
     }
     req();
   }
@@ -994,6 +1034,8 @@ export function createMap(el, opts) {
     const warm = Math.max(0, Math.min(1, (15 - el) / 15)); sun.color.setRGB(1, 0.95 - 0.2 * warm, 0.86 - 0.35 * warm);
     hemi.intensity = up ? 0.75 : 0.6; req();
   }
+  let curMats = null; const edgeMat = new THREE.LineBasicMaterial({ color: PAL(dark).edge });
+  function setDark(d) { dark = !!d; const P = PAL(dark); scene.background.set(P.bg); ground.material.color.set(P.ground); hemi.color.set(P.sky); hemi.groundColor.set(P.gnd); edgeMat.color.set(P.edge); lineMat.color.set(dark ? '#e6ebee' : '#13242e'); if (curMats) { curMats.altezza.color.set(P.b1); curMats.piani.color.set(P.b1); curMats.ipotesi.color.set(P.b2); } req(); }
   function placeMarkers() {
     if (!state.easel) return;
     mk.visible = true; mk.position.set(state.easel[0], 0, state.easel[1]);
@@ -1082,7 +1124,7 @@ export function createMap(el, opts) {
   cv.addEventListener('gesturechange', ev => { ev.preventDefault(); if (T) return; if (ev.scale) { zoom(gs / ev.scale); gs = ev.scale; } if (ev.rotation != null) { /* rotazione col trackpad */ } });
   function placeAt(e, s) { state.easel = e; state.subject = s; placeMarkers(); controls.target.set(e[0], 0, e[1]); camera.position.set(e[0], 260, e[1] + 50); controls.update(); req(); }
   setMode('pan');
-  return { view: () => { const o = camera.position.clone().sub(controls.target); return { dist: +o.length().toFixed(1), az: +(Math.atan2(o.x, o.z) / D).toFixed(1), pol: +(Math.acos(o.y / o.length()) / D).toFixed(1), tx: +controls.target.x.toFixed(1), tz: +controls.target.z.toFixed(1) }; }, tiltBy, zoom, rotate, northUp, tilt, placeAt, setBuildings, setSun, setMode, reset, state, setSubjectFromAz, render: req, renderer };
+  return { setDark, view: () => { const o = camera.position.clone().sub(controls.target); return { dist: +o.length().toFixed(1), az: +(Math.atan2(o.x, o.z) / D).toFixed(1), pol: +(Math.acos(o.y / o.length()) / D).toFixed(1), tx: +controls.target.x.toFixed(1), tz: +controls.target.z.toFixed(1) }; }, tiltBy, zoom, rotate, northUp, tilt, placeAt, setBuildings, setSun, setMode, reset, state, setSubjectFromAz, render: req, renderer };
 }
 
 </script>
@@ -1171,7 +1213,7 @@ function locate(auto) {
 }
 $('#locmode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.v === 'search') { $('#searchrow').style.display = 'flex'; $('#addr').focus(); } else { $('#searchrow').style.display = 'none'; locate(false); } });
-$('#rl').onclick = () => map && map.rotate(-30); $('#rr').onclick = () => map && map.rotate(30); $('#north').onclick = () => map && map.northUp(); $('#tl').onclick = () => { if (!map) return; const on = map.tilt(); $('#tl').style.background = on ? '#13242e' : '#fff'; $('#tl').style.color = on ? '#fff' : '#13242e'; };
+$('#rl').onclick = () => map && map.rotate(-30); $('#rr').onclick = () => map && map.rotate(30); $('#north').onclick = () => map && map.northUp(); $('#tl').onclick = () => { if (!map) return; const on = map.tilt(); $('#tl').style.background = on ? 'var(--ink)' : 'var(--card)'; $('#tl').style.color = on ? 'var(--onink)' : 'var(--ink)'; };
 $('#zin').onclick = () => map && map.zoom(0.7); $('#zout').onclick = () => map && map.zoom(1.4);
 // all'apertura: subito l'ultimo posto in memoria, poi la posizione vera
 if (!inClaude) {
