@@ -774,8 +774,8 @@ function render(p,r,day){
   window.__evs={p,evs};
   let tail=`<div class="card"><h2>Avvisi</h2>${evs.length?`<p style="margin:0 0 8px">${evs.map(e=>'<b>'+fmt(p.clock+e.dt)+'</b> · '+e.b).join('<br>')}</p>
     <button class="sensor" id="ics">📅 Metti gli avvisi nel Calendario</button><button class="sensor" id="notif">🔔 Avvisami anche qui, ad app aperta</button><div class="hint" id="notifmsg"></div>`:'<p class="note" style="margin:0">Nessun cambio da segnalare in questa sessione.</p>'}</div>`;
-  tail+=`<div class="card"><h2>Riprendi il quadro in più sedute</h2><p class="note" style="margin:0 0 8px">Salva il motivo: l'app ti dirà nei prossimi giorni quando torna la stessa luce e che tempo farà.</p>
-    <div class="row"><input id="mname" placeholder="Nome del motivo" value="Motivo del ${p.d}/${p.m}"><button class="sensor" id="msave" style="flex:0 0 100px;margin:0">Salva</button></div><div id="mdays" style="margin-top:10px"></div></div>`;
+  tail+=`<div class="card"><h2>Riprendi il quadro in più sedute</h2><p class="note" style="margin:0 0 8px">Salva questo posto: l'app ti dirà nei prossimi giorni quando torna la stessa luce e che tempo farà.</p>
+    <div class="row"><input id="mname" placeholder="Via o luogo" value="${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}"><button class="sensor" id="msave" style="flex:0 0 100px;margin:0">Salva</button></div><div id="mdays" style="margin-top:10px"></div></div>`;
   if(r.sun0.el<=0)h+=`<div class="card warn">A quest'ora il sole è tramontato.</div>`;
   // 1) fascia oraria per il sight size
   const w=day.wins;
@@ -810,6 +810,8 @@ function render(p,r,day){
   if($('#ics'))$('#ics').onclick=()=>downloadICS(window.__evs);
   if($('#notif'))$('#notif').onclick=()=>armNotifs(window.__evs);
   $('#msave').onclick=()=>saveMotif(p);
+  placeName(p.lat,p.lon).then(n=>{if(n&&$('#mname')&&!$('#mname').dataset.edited)$('#mname').value=n+' · guardi verso '+compass(p.viewAz);});
+  $('#mname').oninput=()=>{$('#mname').dataset.edited='1';};
   const MA=window.__mapApi&&window.__mapApi(); if(MA){const mp=$('#map');if(!window.__mapHome)window.__mapHome=mp.parentNode;$('#mapslot').appendChild(mp);mp.classList.add('inres');MA.setMode('pan');document.querySelectorAll('#mmode button').forEach(b=>b.classList.toggle('on',b.dataset.v==='pan'));}
   frame(0);
 }
@@ -872,16 +874,21 @@ async function armNotifs(E){if(!E)return;const {p,evs}=E;timers.forEach(clearTim
   const base=new Date(p.y,p.m-1,p.d,0,0,0).getTime();let n=0;
   evs.forEach(e=>{const at=base+(p.clock+e.dt)*3600000-Date.now();if(at<0)return;n++;timers.push(setTimeout(()=>{toast(e.t,e.b);try{if(reg&&Notification.permission==='granted')reg.showNotification(e.t,{body:e.b});}catch(x){}},at));});
   $('#notifmsg').textContent=n?n+' avvisi programmati. Funzionano solo con l\'app aperta e lo schermo acceso: per sicurezza usa anche il Calendario.':'Gli orari di questa sessione sono già passati.';}
+// --- nome del posto (via, numero, città) da OpenStreetMap
+const compass=a=>['N','NE','E','SE','S','SO','O','NO'][Math.round(((a%360)+360)%360/45)%8];
+async function placeName(lat,lon){try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&accept-language=it&lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}`);if(!r.ok)return null;const j=await r.json(),a=j.address||{};
+  const road=a.road||a.pedestrian||a.square||a.footway||a.path||j.name||'';const num=a.house_number?' '+a.house_number:'';const city=a.city||a.town||a.village||a.municipality||'';
+  return (road?road+num:'')+(city?(road?', ':'')+city:'')||null;}catch(e){return null}}
 // --- motivi salvati
 const MK='pochade_motifs';
 const motifs=()=>{try{return JSON.parse(localStorage.getItem(MK)||'[]')}catch(e){return[]}};
 function setMotifs(a){try{localStorage.setItem(MK,JSON.stringify(a));return true}catch(e){return false}}
 function saveMotif(p){const pl=window.__currentPlace&&window.__currentPlace();if(!pl){$('#mdays').textContent='Posizione non disponibile.';return;}
-  const m={id:Date.now(),name:($('#mname').value||'Motivo').trim(),date:[p.y,p.m,p.d],clock:p.clock,dur:p.dur,sky:p.sky,az:p.viewAz,place:pl};
-  const a=motifs();a.unshift(m);if(!setMotifs(a.slice(0,12))){$('#mdays').textContent='Memoria del telefono piena: cancella un motivo vecchio.';return;}
+  const m={id:Date.now(),name:($('#mname').value||(p.lat.toFixed(5)+', '+p.lon.toFixed(5))).trim(),date:[p.y,p.m,p.d],clock:p.clock,dur:p.dur,sky:p.sky,az:p.viewAz,place:pl};
+  const a=motifs();a.unshift(m);if(!setMotifs(a.slice(0,12))){$('#mdays').textContent='Memoria del telefono piena: cancella un posto vecchio.';return;}
   $('#msave').textContent='Salvato';$('#msave').disabled=true;listMotifs();nextDays(m,$('#mdays'));}
 function listMotifs(){const a=motifs(),el=$('#motifs');if(!a.length){el.innerHTML='';return;}
-  el.innerHTML='<h2>I tuoi motivi</h2>'+a.map(m=>`<div class="row" style="margin-bottom:6px"><button class="sensor" data-open="${m.id}" style="margin:0;text-align:left">📌 ${m.name.replace(/</g,'&lt;')}</button><button class="sensor" data-del="${m.id}" style="flex:0 0 46px;margin:0" aria-label="Cancella">✕</button></div>`).join('')+'<div style="height:10px"></div>';
+  el.innerHTML='<h2>I tuoi posti salvati</h2>'+a.map(m=>`<div class="row" style="margin-bottom:6px"><button class="sensor" data-open="${m.id}" style="margin:0;text-align:left">📌 ${m.name.replace(/</g,'&lt;')}</button><button class="sensor" data-del="${m.id}" style="flex:0 0 46px;margin:0" aria-label="Cancella">✕</button></div>`).join('')+'<div style="height:10px"></div>';
   el.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openMotif(+b.dataset.open));
   el.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{setMotifs(motifs().filter(m=>m.id!==+b.dataset.del));listMotifs();});}
 function openMotif(id){const m=motifs().find(x=>x.id===id);if(!m)return;
@@ -914,6 +921,8 @@ async function nextDays(m,el){el.innerHTML='<p class="note">Calcolo i prossimi g
     restoreMap();$('#out').innerHTML='';$('#again').style.display='none';$('#form').style.display='';$('.sub').style.display='';
     $('#date').dispatchEvent(new Event('change'));showStep(1);});}
 listMotifs();
+// posti salvati prima con il nome "Motivo del…": metti la via
+(async()=>{const a=motifs();let ch=false;for(const m of a){if(/^Motivo/.test(m.name)&&m.place){const ll=CITY.toLatLon(m.place.lat0,m.place.lon0)(m.place.easel[0],m.place.easel[1]);const n=await placeName(ll[0],ll[1]);if(n){m.name=n+' · guardi verso '+compass(m.az);ch=true;}}}if(ch){setMotifs(a);listMotifs();}})();
 window.__run=p=>{const r=PLAN.schedule(p),day=PLAN.ssDay(p);render(p,r,day);return r;};
 })();
 </script>
