@@ -20,6 +20,7 @@ h1{font-size:24px;margin:6px 0 2px;letter-spacing:-.01em}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 14px}
 .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--brown);margin:0 0 10px}
 .how summary{cursor:pointer;list-style:none}.how summary::-webkit-details-marker{display:none}.how h3{font-size:16px;margin:16px 0 4px}.how p,.how li{font-size:15px;line-height:1.5;margin:6px 0}.how ul{padding-left:20px;margin:4px 0}
+#bfix .bfh{font-size:14px;margin-bottom:8px}#bfix .bfr{display:flex;align-items:center;gap:12px;font-size:15px}#bfix .bfr span{flex:1}#bfix .bfr button{width:44px;height:44px;border-radius:10px;border:1.5px solid var(--ink);background:var(--card);color:var(--ink);font:700 22px/1 -apple-system,sans-serif}#bfix .bfr b{min-width:28px;text-align:center;font-size:20px}
 label.f{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
 label.f:first-of-type{margin-top:0}
 .hint{color:var(--soft);font-size:13px;font-weight:400}
@@ -101,7 +102,8 @@ details summary{cursor:pointer;font-weight:600}
   <div id="mapwrap">
     <div class="seg" id="mmode" style="margin:8px 0"><button data-v="pan" class="on">✋ Muovi</button><button data-v="place">📍 Metti il cavalletto</button></div>
     <div id="map"><div id="north">N</div><div id="zoombtns"><button id="zin" aria-label="Avvicina">+</button><button id="zout" aria-label="Allontana">−</button><button id="rl" aria-label="Ruota a sinistra">↺</button><button id="rr" aria-label="Ruota a destra">↻</button><button id="tl" aria-label="Inclina" style="font-size:13px">3D</button></div><div id="maptip">Cerco la tua posizione…</div></div>
-    <div class="hint" style="margin-top:4px">Per il soggetto: "Metti il cavalletto", tocca dove sei e trascina verso il motivo. Due dita: zoom e rotazione; N rimette il nord in alto, 3D inclina la vista.</div>
+    <div id="bfix" class="card" style="display:none;margin:8px 0 0;padding:12px"></div>
+    <div class="hint" style="margin-top:4px">Per il soggetto: "Metti il cavalletto", tocca dove sei e trascina verso il motivo. <b>Tocca un palazzo</b> per correggerne i piani (quelli grigi non hanno altezza nei dati). Due dita: zoom, rotazione, su/giù per inclinare.</div>
     <button class="sensor geo-only" id="cbtn">🧭 Usa la direzione in cui guardi</button>
     <div id="cmp"><div class="hint">Tieni il telefono in piano, con la parte alta puntata verso il soggetto</div><div class="deg" id="cdeg">–</div><button class="sensor" id="cfix" style="background:var(--ink);color:var(--onink)">Usa questa direzione</button></div>
     <label class="f" for="mtime">Ombre sulla mappa alle <span id="mtimel" class="k"></span></label>
@@ -694,7 +696,10 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTh
     const res = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(text), { headers: { 'Accept-Language': 'it' } });
     const j = await res.json(); if (!j.length) return null; return { lat: +j[0].lat, lon: +j[0].lon, name: j[0].display_name };
   }
-  const api = { parse, horizon, fetchBuildings, geocode, toLocal, toLatLon, inside };
+  // correzioni dell'altezza fatte a mano: chiave = baricentro dell'edificio arrotondato a ~1 m
+  function bkey(b, lat0, lon0) { let x = 0, z = 0; for (const [a, c] of b.pts) { x += a; z += c; } const ll = toLatLon(lat0, lon0)(x / b.pts.length, z / b.pts.length); return ll[0].toFixed(5) + ',' + ll[1].toFixed(5); }
+  function applyFix(bs, lat0, lon0, fix) { for (const b of bs) { const f = fix[bkey(b, lat0, lon0)]; if (f) { if (b.orig == null) b.orig = { h: b.h, src: b.src }; b.h = b.mh + f * 3.2 + 1; b.src = 'tu'; b.floors = f; } } return bs; }
+  const api = { bkey, applyFix, parse, horizon, fetchBuildings, geocode, toLocal, toLatLon, inside };
   if (typeof module !== 'undefined') module.exports = api; else root.CITY = api;
 })(this);
 
@@ -986,7 +991,7 @@ export function createMap(el, opts) {
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); renderer.setSize(W(), Hh());
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   el.appendChild(renderer.domElement);
-  const scene = new THREE.Scene(); let dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); const PAL = d => d ? { bg: '#1b2328', ground: '#3a454c', b1: '#8f8a7e', b2: '#6c7378', edge: '#2a2f33', sky: '#8796a8', gnd: '#3c3a34' } : { bg: '#eef0ea', ground: '#ffffff', b1: '#e4dfd2', b2: '#cfd3d6', edge: '#8d8a80', sky: '#dfe8f2', gnd: '#a9a596' };
+  const scene = new THREE.Scene(); let dark = !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); const PAL = d => d ? { bg: '#1b2328', ground: '#3a454c', b1: '#8f8a7e', b2: '#6c7378', tu: '#5f9f8a', edge: '#2a2f33', sky: '#8796a8', gnd: '#3c3a34' } : { bg: '#eef0ea', ground: '#ffffff', b1: '#e4dfd2', b2: '#cfd3d6', tu: '#a9d6c4', edge: '#8d8a80', sky: '#dfe8f2', gnd: '#a9a596' };
   scene.background = new THREE.Color(PAL(dark).bg);
   const camera = new THREE.PerspectiveCamera(40, W() / Hh(), 1, 4000);
   camera.position.set(0, 330, 60); camera.lookAt(0, 0, 0);
@@ -1017,12 +1022,12 @@ export function createMap(el, opts) {
 
   function setBuildings(bs) {
     scene.remove(group); group.traverse(o => { o.geometry && o.geometry.dispose(); }); group = new THREE.Group(); scene.add(group);
-    const mats = { altezza: new THREE.MeshLambertMaterial({ color: PAL(dark).b1 }), piani: new THREE.MeshLambertMaterial({ color: PAL(dark).b1 }), ipotesi: new THREE.MeshLambertMaterial({ color: PAL(dark).b2 }) }; curMats = mats;
+    const mats = { altezza: new THREE.MeshLambertMaterial({ color: PAL(dark).b1 }), piani: new THREE.MeshLambertMaterial({ color: PAL(dark).b1 }), ipotesi: new THREE.MeshLambertMaterial({ color: PAL(dark).b2 }), tu: new THREE.MeshLambertMaterial({ color: PAL(dark).tu }), sel: new THREE.MeshLambertMaterial({ color: '#d6127e' }) }; curMats = mats; meshes = [];
     for (const b of bs) {
       const sh = new THREE.Shape(b.pts.map(([x, z]) => new THREE.Vector2(x, -z)));
       const depth = Math.max(0.5, b.h - b.mh);
       const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, b.mh, 0);
-      const m = new THREE.Mesh(g, mats[b.src] || mats.altezza); m.castShadow = true; m.receiveShadow = true; group.add(m);
+      const m = new THREE.Mesh(g, mats[b.src] || mats.altezza); m.castShadow = true; m.receiveShadow = true; m.userData.i = meshes.length; m.userData.mat = m.material; meshes.push(m); group.add(m);
       const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), edgeMat); group.add(e);
     }
     req();
@@ -1034,8 +1039,14 @@ export function createMap(el, opts) {
     const warm = Math.max(0, Math.min(1, (15 - el) / 15)); sun.color.setRGB(1, 0.95 - 0.2 * warm, 0.86 - 0.35 * warm);
     hemi.intensity = up ? 0.75 : 0.6; req();
   }
+  let meshes = [], selI = -1;
+  function select(i) { if (selI >= 0 && meshes[selI]) meshes[selI].material = meshes[selI].userData.mat; selI = i; if (i >= 0 && meshes[i] && curMats) meshes[i].material = curMats.sel; req(); }
+  function pickAt(cx, cy) { const r = renderer.domElement.getBoundingClientRect(); const v = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(v, camera); const hit = ray.intersectObjects(meshes, false)[0]; return hit ? hit.object.userData.i : -1; }
+  let tap0 = null;
+  renderer.domElement.addEventListener('pointerdown', ev => { tap0 = ev.isPrimary ? { x: ev.clientX, y: ev.clientY, t: performance.now(), multi: false } : (tap0 && (tap0.multi = true), tap0); });
+  renderer.domElement.addEventListener('pointerup', ev => { if (!tap0 || !ev.isPrimary) return; const ok = !tap0.multi && Math.hypot(ev.clientX - tap0.x, ev.clientY - tap0.y) < 8 && performance.now() - tap0.t < 500; tap0 = null; if (!ok || state.mode === 'place' || !opts.onPick) return; const i = pickAt(ev.clientX, ev.clientY); select(i); opts.onPick(i); });
   let curMats = null; const edgeMat = new THREE.LineBasicMaterial({ color: PAL(dark).edge });
-  function setDark(d) { dark = !!d; const P = PAL(dark); scene.background.set(P.bg); ground.material.color.set(P.ground); hemi.color.set(P.sky); hemi.groundColor.set(P.gnd); edgeMat.color.set(P.edge); lineMat.color.set(dark ? '#e6ebee' : '#13242e'); if (curMats) { curMats.altezza.color.set(P.b1); curMats.piani.color.set(P.b1); curMats.ipotesi.color.set(P.b2); } req(); }
+  function setDark(d) { dark = !!d; const P = PAL(dark); scene.background.set(P.bg); ground.material.color.set(P.ground); hemi.color.set(P.sky); hemi.groundColor.set(P.gnd); edgeMat.color.set(P.edge); lineMat.color.set(dark ? '#e6ebee' : '#13242e'); if (curMats) { curMats.altezza.color.set(P.b1); curMats.piani.color.set(P.b1); curMats.ipotesi.color.set(P.b2); curMats.tu.color.set(P.tu); } req(); }
   function placeMarkers() {
     if (!state.easel) return;
     mk.visible = true; mk.position.set(state.easel[0], 0, state.easel[1]);
@@ -1124,7 +1135,7 @@ export function createMap(el, opts) {
   cv.addEventListener('gesturechange', ev => { ev.preventDefault(); if (T) return; if (ev.scale) { zoom(gs / ev.scale); gs = ev.scale; } if (ev.rotation != null) { /* rotazione col trackpad */ } });
   function placeAt(e, s) { state.easel = e; state.subject = s; placeMarkers(); controls.target.set(e[0], 0, e[1]); camera.position.set(e[0], 260, e[1] + 50); controls.update(); req(); }
   setMode('pan');
-  return { setDark, view: () => { const o = camera.position.clone().sub(controls.target); return { dist: +o.length().toFixed(1), az: +(Math.atan2(o.x, o.z) / D).toFixed(1), pol: +(Math.acos(o.y / o.length()) / D).toFixed(1), tx: +controls.target.x.toFixed(1), tz: +controls.target.z.toFixed(1) }; }, tiltBy, zoom, rotate, northUp, tilt, placeAt, setBuildings, setSun, setMode, reset, state, setSubjectFromAz, render: req, renderer };
+  return { select, setDark, view: () => { const o = camera.position.clone().sub(controls.target); return { dist: +o.length().toFixed(1), az: +(Math.atan2(o.x, o.z) / D).toFixed(1), pol: +(Math.acos(o.y / o.length()) / D).toFixed(1), tx: +controls.target.x.toFixed(1), tz: +controls.target.z.toFixed(1) }; }, tiltBy, zoom, rotate, northUp, tilt, placeAt, setBuildings, setSun, setMode, reset, state, setSubjectFromAz, render: req, renderer };
 }
 
 </script>
@@ -1153,7 +1164,30 @@ function updateSun() {
   const sol = PLAN.clockToSolar(y, m, d, clock, C.lon0); const sp = PLM.sunPos(C.lat0, PLAN.doyOf(y, m, d), sol);
   map.setSun(sp.az, sp.el);
 }
-function countInfo(bs) { const n = bs.length, miss = bs.filter(b => b.src === 'ipotesi').length; return n + ' edifici' + (miss ? ', ' + miss + ' senza altezza nei dati' : ', tutti con altezza o piani'); }
+function countInfo(bs) { const n = bs.length, miss = bs.filter(b => b.src === 'ipotesi').length, tu = bs.filter(b => b.src === 'tu').length; return n + ' edifici' + (miss ? ', ' + miss + ' senza altezza nei dati (tocca un palazzo per correggerlo)' : ', tutti con altezza o piani') + (tu ? ', ' + tu + (tu === 1 ? ' corretto' : ' corretti') + ' da te' : ''); }
+const FIXK = 'luce_hfix';
+const fixes = () => { try { return JSON.parse(localStorage.getItem(FIXK) || '{}'); } catch (e) { return {}; } };
+function withFix(bs, lat0, lon0) { return CITY.applyFix(bs, lat0, lon0, fixes()); }
+let pickI = -1;
+function showPick(i) {
+  const C = window.CITYSTATE, box = $('#bfix'); pickI = i;
+  if (!C || i < 0 || !C.bs[i]) { box.style.display = 'none'; return; }
+  const b = C.bs[i], fl = b.floors || Math.max(1, Math.round((b.h - b.mh - 1) / 3.2));
+  const from = b.src === 'tu' ? 'corretta da te' : b.src === 'altezza' ? 'dai dati' : b.src === 'piani' ? 'dai piani nei dati' : 'ipotizzata: mancano i dati';
+  box.style.display = 'block';
+  box.innerHTML = `<div class="bfh"><b>Edificio selezionato</b> · ${Math.round(b.h)} m, ${from}</div>
+  <div class="bfr"><span>Piani fuori terra</span><button id="bfm" aria-label="Meno">−</button><b id="bfn">${fl}</b><button id="bfp" aria-label="Più">+</button></div>
+  <div class="row" style="margin-top:8px"><button class="sensor" id="bfok" style="margin:0;background:var(--ink);color:var(--onink)">Usa ${fl} piani</button>${b.src === 'tu' ? '<button class="sensor" id="bfdel" style="margin:0">Ripristina</button>' : ''}</div>`;
+  let n = fl; const upd = () => { $('#bfn').textContent = n; $('#bfok').textContent = 'Usa ' + n + ' piani (≈' + Math.round(b.mh + n * 3.2 + 1) + ' m)'; };
+  $('#bfm').onclick = () => { n = Math.max(1, n - 1); upd(); }; $('#bfp').onclick = () => { n = Math.min(60, n + 1); upd(); }; upd();
+  $('#bfok').onclick = () => saveFix(b, n); setTimeout(() => box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 50); if ($('#bfdel')) $('#bfdel').onclick = () => saveFix(b, 0);
+}
+function saveFix(b, n) {
+  const C = window.CITYSTATE; const f = fixes(); const k = CITY.bkey(b, C.lat0, C.lon0);
+  if (n) f[k] = n; else delete f[k];
+  try { localStorage.setItem(FIXK, JSON.stringify(f)); } catch (e) {}
+  C.bs = withFix(CITY.parse(C.json, C.lat0, C.lon0, +$('#defh').value), C.lat0, C.lon0); map.setBuildings(C.bs); map.select(-1); $('#bfix').style.display = 'none'; updateSun(); msg(countInfo(C.bs) + '.');
+}
 const KEEP = ['building', 'building:part', 'height', 'building:levels', 'roof:levels', 'min_height', 'building:min_level'];
 const r6 = v => Math.round(v * 1e6) / 1e6;
 function compact(json) {
@@ -1168,7 +1202,7 @@ function dist(a, b, c, d) { const k = 111320; return Math.hypot((b - d) * k * Ma
 async function ensureMap() {
   if (map) return map;
   const { createMap } = await import(window.__mapURL);
-  map = createMap($('#map'), { onView: a => { $('#north').style.transform = `rotate(${a}rad)`; }, currentAz: () => +$('#az').value || 0, onPlace: placed });
+  map = createMap($('#map'), { onView: a => { $('#north').style.transform = `rotate(${a}rad)`; }, currentAz: () => +$('#az').value || 0, onPlace: placed, onPick: showPick });
   return map;
 }
 function placed(e, s) {
@@ -1180,7 +1214,7 @@ function placed(e, s) {
   window.__cityChanged();
 }
 async function show(lat0, lon0, json, label, here) {
-  const bs = CITY.parse(json, lat0, lon0, +$('#defh').value);
+  const bs = withFix(CITY.parse(json, lat0, lon0, +$('#defh').value), lat0, lon0); $('#bfix').style.display = 'none';
   window.CITYSTATE = { lat0, lon0, json, bs, easel: null, subject: null };
   $('#mapwrap').style.display = 'block';
   await ensureMap(); map.reset(); map.setBuildings(bs); updateSun();
@@ -1228,7 +1262,7 @@ async function search() {
 $('#addrgo').onclick = search; $('#addr').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
 $('#mmode').addEventListener('click', e => { const b = e.target.closest('button'); if (b && map) map.setMode(b.dataset.v); });
 $('#mtime').oninput = updateSun; ['#date', '#time'].forEach(s => $(s).addEventListener('change', updateSun)); $('#dur').addEventListener('click', () => setTimeout(updateSun, 0));
-$('#defh').onchange = () => { const C = window.CITYSTATE; if (!C || !map) return; C.bs = CITY.parse(C.json, C.lat0, C.lon0, +$('#defh').value); map.setBuildings(C.bs); msg(countInfo(C.bs) + '.'); };
+$('#defh').onchange = () => { const C = window.CITYSTATE; if (!C || !map) return; C.bs = withFix(CITY.parse(C.json, C.lat0, C.lon0, +$('#defh').value), C.lat0, C.lon0); map.setBuildings(C.bs); msg(countInfo(C.bs) + '.'); };
 $('#az').addEventListener('change', () => { const C = window.CITYSTATE; if (!C || !C.easel || !map) return; const dist = C.subject ? Math.hypot(C.subject[0] - C.easel[0], C.subject[1] - C.easel[1]) : 25; map.setSubjectFromAz(+$('#az').value, dist); placed(C.easel, map.state.subject); });
 
 // --- meteo automatico (Open-Meteo, senza chiavi)
