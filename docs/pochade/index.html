@@ -940,6 +940,7 @@ ieee754/index.js:
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 const D = Math.PI / 180;
+const ROTSIGN = 1;
 export function createMap(el, opts) {
   const W = () => el.clientWidth, Hh = () => el.clientHeight;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -952,7 +953,7 @@ export function createMap(el, opts) {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.screenSpacePanning = false; controls.maxPolarAngle = 70 * D; controls.minDistance = 40; controls.maxDistance = 900;
   controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  controls.touches = { ONE: -1, TWO: -1 }; // il tocco lo gestiamo noi, come in Mappe
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: '#ffffff' }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const hemi = new THREE.HemisphereLight('#dfe8f2', '#a9a596', 0.75); scene.add(hemi);
@@ -1014,10 +1015,11 @@ export function createMap(el, opts) {
     const v = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(v, camera); const p = new THREE.Vector3(); return ray.ray.intersectPlane(pl, p) ? [p.x, p.z] : null;
   }
-  let dragging = false;
+  let dragging = false, prevPlace = null;
+  function cancelPlace() { dragging = false; if (prevPlace) { state.easel = prevPlace.easel; state.subject = prevPlace.subject; if (!state.easel) { mk.visible = false; subj.visible = false; arrow.visible = false; if (line) line.visible = false; } placeMarkers(); req(); } }
   renderer.domElement.addEventListener('pointerdown', ev => {
     if (state.mode !== 'place' || !ev.isPrimary) return; const g = groundAt(ev); if (!g) return;
-    dragging = true; renderer.domElement.setPointerCapture(ev.pointerId);
+    dragging = true; renderer.domElement.setPointerCapture(ev.pointerId); prevPlace = { easel: state.easel, subject: state.subject };
     state.easel = g; state.subject = null; subj.visible = false; arrow.visible = false; if (line) line.visible = false; placeMarkers();
   });
   renderer.domElement.addEventListener('pointermove', ev => {
@@ -1037,25 +1039,50 @@ export function createMap(el, opts) {
   function zoom(f) { const t = controls.target, off = camera.position.clone().sub(t); const L = Math.max(controls.minDistance, Math.min(controls.maxDistance, off.length() * f)); off.setLength(L); camera.position.copy(t).add(off); controls.update(); req(); }
   // con il cavalletto attivo i controlli sono spenti: lo zoom con rotella/pizzico lo gestiamo noi
   renderer.domElement.addEventListener('wheel', ev => { if (controls.enabled) return; ev.preventDefault(); zoom(Math.exp(ev.deltaY * 0.002)); }, { passive: false });
-  const touches = new Map(); let pinch0 = null;
-  renderer.domElement.addEventListener('touchstart', ev => { if (ev.touches.length === 2) { pinch0 = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY); } }, { passive: true });
-  renderer.domElement.addEventListener('touchmove', ev => { if (controls.enabled || ev.touches.length !== 2 || !pinch0) return; const d = Math.hypot(ev.touches[0].clientX - ev.touches[1].clientX, ev.touches[0].clientY - ev.touches[1].clientY); zoom(pinch0 / d); pinch0 = d; }, { passive: true });
-  renderer.domElement.addEventListener('touchend', () => { pinch0 = null; }, { passive: true });
-  // Safari su Mac: il pizzico del trackpad arriva come gesture
-  renderer.domElement.addEventListener('gesturestart', ev => ev.preventDefault());
-  renderer.domElement.addEventListener('gesturechange', ev => { ev.preventDefault(); if (ev.scale) { zoom(1 / Math.pow(ev.scale, 0.15)); } });
   function rotate(deg) { const t = controls.target, off = camera.position.clone().sub(t); off.applyAxisAngle(new THREE.Vector3(0, 1, 0), deg * D); camera.position.copy(t).add(off); controls.update(); req(); }
   function northUp() { const t = controls.target, off = camera.position.clone().sub(t), L = off.length(), pol = Math.acos(Math.max(-1, Math.min(1, off.y / L))); camera.position.set(t.x, t.y + L * Math.cos(pol), t.z + L * Math.sin(pol)); controls.update(); req(); }
   let tilted = false;
   function tilt() { tilted = !tilted; const t = controls.target, off = camera.position.clone().sub(t), L = off.length(); const az = Math.atan2(off.x, off.z), pol = (tilted ? 55 : 12) * D;
     camera.position.set(t.x + L * Math.sin(pol) * Math.sin(az), t.y + L * Math.cos(pol), t.z + L * Math.sin(pol) * Math.cos(az)); controls.update(); req(); return tilted; }
   // con il cavalletto attivo: rotazione con due dita
-  let rot0 = null;
-  renderer.domElement.addEventListener('touchstart', ev => { if (ev.touches.length === 2) rot0 = Math.atan2(ev.touches[1].clientY - ev.touches[0].clientY, ev.touches[1].clientX - ev.touches[0].clientX); }, { passive: true });
-  renderer.domElement.addEventListener('touchmove', ev => { if (controls.enabled || ev.touches.length !== 2 || rot0 == null) return; const a = Math.atan2(ev.touches[1].clientY - ev.touches[0].clientY, ev.touches[1].clientX - ev.touches[0].clientX); rotate(-(a - rot0) / D); rot0 = a; }, { passive: true });
+  function tiltBy(deg) { const t = controls.target, off = camera.position.clone().sub(t), L = off.length(); const az = Math.atan2(off.x, off.z);
+    let pol = Math.acos(Math.max(-1, Math.min(1, off.y / L))) + deg * D; pol = Math.max(3 * D, Math.min(70 * D, pol));
+    camera.position.set(t.x + L * Math.sin(pol) * Math.sin(az), t.y + L * Math.cos(pol), t.z + L * Math.sin(pol) * Math.cos(az)); controls.update(); req(); }
+  function panBy(g0, g1) { const dx = g0[0] - g1[0], dz = g0[1] - g1[1]; controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz; controls.update(); req(); }
+  // gesti con le dita, come in Mappe: un dito sposta, due dita pizzico = zoom e rotazione, due dita su/giù insieme = inclina
+  let T = null;
+  const tinfo = ev => { const a = ev.touches[0], b = ev.touches[1]; return b ? { d: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY), ang: Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX), ay: a.clientY, by: b.clientY } : { x: a.clientX, y: a.clientY }; };
+  const cv = renderer.domElement;
+  const begin = ev => { const n = ev.touches.length; T = n ? { n, ...tinfo(ev) } : null; if (!T) return; if (n === 1) T.g = groundAt({ clientX: T.x, clientY: T.y }); if (n === 2) { T.s = { ...T }; T.kind = null; } };
+  cv.addEventListener('touchstart', ev => { ev.preventDefault(); if (ev.touches.length >= 2 && dragging) cancelPlace(); begin(ev); }, { passive: false });
+  cv.addEventListener('touchmove', ev => {
+    ev.preventDefault(); if (!T) return; const n = ev.touches.length; if (n !== T.n) { begin(ev); return; }
+    const c = tinfo(ev);
+    if (n === 1) { if (state.mode === 'place') return; const g = groundAt({ clientX: c.x, clientY: c.y }); if (g && T.g) panBy(T.g, g); return; }
+    if (n !== 2) return;
+    if (!T.kind) { // capisco che gesto è guardando i primi movimenti
+      const s = T.s, dA = c.ay - s.ay, dB = c.by - s.by; let da = (c.ang - s.ang) / D; if (da > 180) da -= 360; if (da < -180) da += 360;
+      const dd = Math.abs(c.d / s.d - 1);
+      if (Math.abs(dA) > 12 && Math.abs(dB) > 12 && Math.sign(dA) === Math.sign(dB) && Math.abs(da) < 8 && dd < 0.08) T.kind = 'tilt';
+      else if (Math.abs(da) > 6 || dd > 0.06) T.kind = 'zr';
+      else return;
+    }
+    if (T.kind === 'tilt') { tiltBy(-((c.ay - T.ay) + (c.by - T.by)) / 2 * 0.3); }
+    else {
+      const ratio = T.d / c.d; if (Math.abs(ratio - 1) > 0.001) zoom(ratio);
+      let da = (c.ang - T.ang) / D; if (da > 180) da -= 360; if (da < -180) da += 360; if (Math.abs(da) > 0.05) rotate(ROTSIGN * da);
+    }
+    Object.assign(T, c);
+  }, { passive: false });
+  cv.addEventListener('touchend', ev => { ev.preventDefault(); begin(ev); }, { passive: false });
+  cv.addEventListener('touchcancel', ev => { begin(ev); }, { passive: false });
+  // Safari su Mac: il pizzico del trackpad arriva come gesture (su iPhone lo ignoriamo: ci sono già i tocchi)
+  let gs = 1;
+  cv.addEventListener('gesturestart', ev => { ev.preventDefault(); gs = 1; });
+  cv.addEventListener('gesturechange', ev => { ev.preventDefault(); if (T) return; if (ev.scale) { zoom(gs / ev.scale); gs = ev.scale; } if (ev.rotation != null) { /* rotazione col trackpad */ } });
   function placeAt(e, s) { state.easel = e; state.subject = s; placeMarkers(); controls.target.set(e[0], 0, e[1]); camera.position.set(e[0], 260, e[1] + 50); controls.update(); req(); }
   setMode('pan');
-  return { zoom, rotate, northUp, tilt, placeAt, setBuildings, setSun, setMode, reset, state, setSubjectFromAz, render: req, renderer };
+  return { view: () => { const o = camera.position.clone().sub(controls.target); return { dist: +o.length().toFixed(1), az: +(Math.atan2(o.x, o.z) / D).toFixed(1), pol: +(Math.acos(o.y / o.length()) / D).toFixed(1), tx: +controls.target.x.toFixed(1), tz: +controls.target.z.toFixed(1) }; }, tiltBy, zoom, rotate, northUp, tilt, placeAt, setBuildings, setSun, setMode, reset, state, setSubjectFromAz, render: req, renderer };
 }
 
 </script>
