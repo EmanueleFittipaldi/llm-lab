@@ -623,7 +623,18 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTh
     }
     return { dt: 4, why: 'lente' };
   }
-  const api = { shadowLock, schedule, ssDay, plan, dayScan, clockToSolar, solarToClock, isDST, doyOf, relWord, W };
+  // sight size guardando verso az (soggetto con orizzonte hS): per ogni passo della sessione, la luce è giusta?
+  function ssDir(p, az, hS, step = 0.5) {
+    const cond = condOf({ ...p, viewAz: az, horizonS: hS }, p.clock), out = [];
+    for (let dt = 0; dt <= p.dur + 1e-6; dt += step) {
+      const sp = M.sunPos(p.lat, cond.doy, cond.hour + dt);
+      if (sp.el < 1) { out.push({ dt, up: false }); continue; }
+      const b = ssBest(cond, dt, az, [-10, 0, 10, 20]);
+      out.push({ dt, up: true, q: b.q, ok: b.q <= OK, tilt: b.cfg.tilt, stops: b.R.stops });
+    }
+    return out;
+  }
+  const api = { ssDir, OK, shadowLock, schedule, ssDay, plan, dayScan, clockToSolar, solarToClock, isDST, doyOf, relWord, W };
   if (typeof module !== 'undefined') module.exports = api; else root.PLAN = api;
 })(this);
 
@@ -806,7 +817,7 @@ function render(p,r,day){
     <div style="display:flex;gap:10px;align-items:flex-start;margin-top:6px"><button id="aplay" class="sensor" style="flex:0 0 56px;margin:10px 0 0;font-size:20px">▶</button><div style="flex:1;min-width:0">${sbar}<input id="aslider" type="range" min="0" max="${n}" step="0.01" value="0" style="padding:0;min-height:26px;width:100%;margin:0"></div></div>
     <div class="legend" style="margin-top:2px">verde = luce giusta · pieno = sight size · a righe = pochade ruotata</div>
     <div id="acap" style="margin-top:8px;font-size:15px"></div><div id="mapslot" style="margin-top:12px"></div></div>`;
-  let h=anim;
+  let h=anim+`<div class="card"><h2>Dove puoi guardare in sight size, da qui</h2><p class="note" style="margin:0 0 6px">Il cavalletto resta dove l'hai messo: per ogni direzione verso cui potresti guardare, l'app controlla se in sight size la luce è giusta dalle ${fmt(p.clock)} alle ${fmt(p.clock+p.dur)}, con le ombre degli edifici.</p><div id="dirs"></div></div>`;
   // avvisi
   const evs=[];
   if(lock&&lock.why!=='lente'&&lock.dt<p.dur)evs.push({dt:lock.dt-5/60,t:'Tra 5 minuti: ombre bloccate',b:'Entro le '+fmt(p.clock+lock.dt)+' fissa le ombre principali.'});
@@ -833,6 +844,7 @@ function render(p,r,day){
   h+=`<div class="legend"><i style="background:var(--ok)"></i>giusta <i style="background:var(--warn)"></i>quasi <i style="background:var(--bad)"></i>no <i style="background:var(--mute)"></i>niente sole · riquadro nero = la tua sessione</div></div>`;
   h+=tail+HOW;
   $('#out').innerHTML=h;
+  setTimeout(()=>dirScanStart(p),60);
   // animazione: sole e pochade quarto d'ora per quarto d'ora (interpolati)
   const lerpAng=(a,b,f)=>{let d=((b-a+540)%360)-180;return a+d*f;};
   function frame(t){
@@ -859,6 +871,63 @@ function render(p,r,day){
   const MA=window.__mapApi&&window.__mapApi(); if(MA){const mp=$('#map');if(!window.__mapHome)window.__mapHome=mp.parentNode;$('#mapslot').appendChild(mp);mp.classList.add('inres');MA.setMode('pan');document.querySelectorAll('#mmode button').forEach(b=>b.classList.toggle('on',b.dataset.v==='pan'));}
   frame(0);
 }
+// --- dove guardare in sight size restando nel punto del cavalletto
+const CARD16=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+const card16=a=>CARD16[Math.round((((a%360)+360)%360)/22.5)%16];
+function dirScanStart(p){
+  const C=window.CITYSTATE, el=document.getElementById('dirs');if(!el||!C||!C.easel||!C.subject)return;
+  const [ex,ez]=C.easel, dist=Math.max(8,Math.hypot(C.subject[0]-ex,C.subject[1]-ez)), STEP=15, res=[];let az=0;
+  const token=window.__dirTok=(window.__dirTok||0)+1;
+  el.innerHTML='<p class="note" style="margin:0">Sto provando tutte le direzioni da questo punto…</p>';
+  (function next(){
+    if(token!==window.__dirTok)return;
+    const t0=performance.now();
+    while(az<360&&performance.now()-t0<40){
+      const sx=ex+Math.sin(az*D2R)*dist, sz=ez-Math.cos(az*D2R)*dist;
+      const steps=PLAN.ssDir(p,az,CITY.horizon(C.bs,sx,sz,1.0));
+      const up=steps.filter(s=>s.up), ok=up.filter(s=>s.ok);
+      res.push({az,steps,frac:steps.length?ok.length/steps.length:0,up:up.length>0});az+=STEP;
+    }
+    if(az<360){el.querySelector('.note').textContent='Sto provando tutte le direzioni da questo punto… '+Math.round(az/3.6)+'%';setTimeout(next,0);return;}
+    drawDirs(p,res,dist,STEP);
+  })();
+}
+const D2R=Math.PI/180;
+function dirCol(r){return !r.up?K.mute:r.frac>0.99?K.ok:r.frac>=0.5?'#8cc152':r.frac>0?K.warn:K.bad;}
+function okSpan(r,p){const iv=[];let cur=null;for(const st of r.steps){if(st.ok){if(!cur)cur=[st.dt,st.dt];else cur[1]=st.dt;}else if(cur){iv.push(cur);cur=null;}}if(cur)iv.push(cur);return iv.map(([a,b])=>{b=Math.min(p.dur,b+0.5);return a===b||b-a<0.26?'verso le '+fmt(p.clock+a):fmt(p.clock+a)+'–'+fmt(p.clock+b);}).join(' e ');}
+function drawDirs(p,res,dist,STEP){
+  const C=window.CITYSTATE, el=document.getElementById('dirs'), W=340, cx=170, cy=170, R=150, Rm=Math.max(45,dist*1.5), k=(R-28)/Rm;
+  const [ex,ez]=C.easel; let s=`<svg viewBox="0 0 ${W} ${W}" width="100%" style="max-width:340px;display:block;margin:0 auto;touch-action:manipulation">`;
+  s+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${K.disk}" stroke="${K.line}"/>`;
+  // spicchi delle direzioni
+  for(const r of res){const a0=(r.az-STEP/2)*D2R,a1=(r.az+STEP/2)*D2R,r0=R-24;
+    const P=(a,rr)=>[cx+Math.sin(a)*rr,cy-Math.cos(a)*rr];const [x0,y0]=P(a0,R),[x1,y1]=P(a1,R),[x2,y2]=P(a1,r0),[x3,y3]=P(a0,r0);
+    s+=`<path data-az="${r.az}" d="M${x0},${y0}A${R},${R} 0 0 1 ${x1},${y1}L${x2},${y2}A${r0},${r0} 0 0 0 ${x3},${y3}Z" fill="${dirCol(r)}" stroke="${K.card}" stroke-width="1.5" style="cursor:pointer"/>`;}
+  // edifici attorno, vista dall'alto con il nord in alto
+  const clipR=R-26;s+=`<clipPath id="dcl"><circle cx="${cx}" cy="${cy}" r="${clipR}"/></clipPath><g clip-path="url(#dcl)">`;
+  for(const b of C.bs){if(!b.pts.some(([x,z])=>Math.hypot(x-ex,z-ez)<Rm*1.3))continue;
+    s+=`<polygon points="${b.pts.map(([x,z])=>(cx+(x-ex)*k).toFixed(1)+','+(cy+(z-ez)*k).toFixed(1)).join(' ')}" fill="${K.line}" stroke="${K.soft}" stroke-width=".6"/>`;}
+  s+='</g>';
+  // direzione scelta e cavalletto
+  const va=p.viewAz*D2R, sxp=cx+Math.sin(va)*dist*k, syp=cy-Math.cos(va)*dist*k;
+  s+=`<line x1="${cx}" y1="${cy}" x2="${sxp}" y2="${syp}" stroke="${K.ink}" stroke-width="2" stroke-dasharray="4 3"/><circle cx="${sxp}" cy="${syp}" r="6" fill="${K.subj}"/><circle cx="${cx}" cy="${cy}" r="7" fill="${K.mag}"/>`;
+  for(const [t,a] of [['N',0],['E',90],['S',180],['O',270]])s+=`<text x="${cx+Math.sin(a*D2R)*(R-12)}" y="${cy-Math.cos(a*D2R)*(R-12)+4}" text-anchor="middle" font-size="11" font-weight="800" fill="${K.card}">${t}</text>`;
+  s+='</svg>';
+  // gruppi di direzioni buone
+  const good=res.filter(r=>r.frac>0.99), part=res.filter(r=>r.frac>0&&r.frac<=0.99);
+  const groups=list=>{const set=new Set(list.map(r=>r.az)),out=[];for(const r of res){if(!set.has(r.az)||set.has((r.az-STEP+360)%360)&&out.length)continue;let a=r.az,b=r.az;while(set.has((b+STEP)%360)&&(b+STEP)%360!==a)b=(b+STEP)%360;out.push([a,b]);}
+    if(out.length>1&&set.has(0)&&set.has(360-STEP)){const f=out.findIndex(g=>g[0]===0),l=out.findIndex(g=>g[1]===360-STEP);if(f>=0&&l>=0&&f!==l){out[l][1]=out[f][1];out.splice(f,1);}}return out;};
+  const gtxt=g=>g[0]===g[1]?`${card16(g[0])} (${g[0]}°)`:`da ${card16(g[0])} (${g[0]}°) a ${card16(g[1])} (${g[1]}°)`;
+  const cur=res.reduce((b,r)=>Math.abs(((r.az-p.viewAz+540)%360)-180)<Math.abs(((b.az-p.viewAz+540)%360)-180)?r:b,res[0]);
+  let t='';
+  if(good.length)t+=`<p style="margin:8px 0 4px"><b>Sight size per tutta la sessione</b> guardando ${groups(good).map(gtxt).join('; ')}.</p>`;
+  else t+=`<p style="margin:8px 0 4px"><b>Da questo punto nessuna direzione regge tutta la sessione in sight size.</b></p>`;
+  if(part.length){const best=[...part].sort((a,b)=>b.frac-a.frac).slice(0,3);t+=`<p class="note" style="margin:0 0 4px">Solo per una parte: ${best.map(r=>`${card16(r.az)} ${okSpan(r,p)}`).join(' · ')}.</p>`;}
+  t+=`<p class="note" style="margin:0">Tu guardi verso ${card16(p.viewAz)} (${Math.round(p.viewAz)}°): ${cur.frac>0.99?'va bene per tutta la sessione':cur.frac>0?'va bene '+okSpan(cur,p):'in sight size la luce non è giusta'}. <b>Tocca uno spicchio</b> per provare quella direzione.</p>`;
+  t+=`<div class="legend" style="margin-top:6px"><i style="background:${K.ok}"></i>tutta la sessione <i style="background:#8cc152"></i>più di metà <i style="background:${K.warn}"></i>meno di metà <i style="background:${K.bad}"></i>mai <i style="background:${K.mute}"></i>niente sole</div>`;
+  el.innerHTML=s+t;
+  el.querySelectorAll('path[data-az]').forEach(pa=>pa.addEventListener('click',()=>{const az=+pa.dataset.az;$('#az').value=az;$('#az').dispatchEvent(new Event('change'));$('#go').onclick();}));
+}
 function fmtDur(x){const m=Math.round(x*60);const hh=Math.floor(m/60),mm=m%60;return (hh?hh+' h ':'')+(mm?mm+' min':'').trim();}
 
 function read(){
@@ -874,7 +943,7 @@ function read(){
 function inClaudeNow(){return /claude\.ai|claudeusercontent/.test(location.hostname)||location.protocol==='file:';}
 function cityOn(){const C=window.CITYSTATE;return !!(C&&C.easel&&C.subject);}
 function alertBox(t){$('#out').innerHTML='<div class="card warn">'+t+'</div>';}
-$('#go').onclick=()=>{const p=read();if(!p)return;$('#busy').style.display='block';$('#out').innerHTML='';
+$('#go').onclick=()=>{restoreMap();const p=read();if(!p)return;$('#busy').style.display='block';$('#out').innerHTML='';
   setTimeout(()=>{try{const r=PLAN.schedule(p),day=PLAN.ssDay(p);render(p,r,day);}catch(e){alertBox('Errore nel calcolo: '+e.message);}
   $('#busy').style.display='none';if($('#out .verdict')){$('#form').style.display='none';$('.sub').style.display='none';$('#again').style.display='flex';}window.scrollTo({top:0});},30);};
 // --- GPS e bussola (funzionano solo su un sito https, non dentro Claude)
