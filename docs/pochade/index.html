@@ -897,7 +897,7 @@ function dirCol(r){return !r.up?K.mute:r.frac>0.99?K.ok:r.frac>=0.5?'#8cc152':r.
 function okSpan(r,p){const iv=[];let cur=null;for(const st of r.steps){if(st.ok){if(!cur)cur=[st.dt,st.dt];else cur[1]=st.dt;}else if(cur){iv.push(cur);cur=null;}}if(cur)iv.push(cur);return iv.map(([a,b])=>{b=Math.min(p.dur,b+0.5);return a===b||b-a<0.26?'verso le '+fmt(p.clock+a):fmt(p.clock+a)+'–'+fmt(p.clock+b);}).join(' e ');}
 function drawDirs(p,res,dist,STEP){
   const C=window.CITYSTATE, el=document.getElementById('dirs'), W=340, cx=170, cy=170, R=150, Rm=Math.max(45,dist*1.5), k=(R-28)/Rm;
-  const [ex,ez]=C.easel; let s=`<svg viewBox="0 0 ${W} ${W}" width="100%" style="max-width:340px;display:block;margin:0 auto;touch-action:manipulation">`;
+  const [ex,ez]=C.easel; let s=`<svg viewBox="0 0 ${W} ${W}" width="100%" style="max-width:340px;display:block;margin:0 auto;touch-action:manipulation"><g id="rose">`;
   s+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="${K.disk}" stroke="${K.line}"/>`;
   // spicchi delle direzioni
   for(const r of res){const a0=(r.az-STEP/2)*D2R,a1=(r.az+STEP/2)*D2R,r0=R-24;
@@ -912,7 +912,7 @@ function drawDirs(p,res,dist,STEP){
   const va=p.viewAz*D2R, sxp=cx+Math.sin(va)*dist*k, syp=cy-Math.cos(va)*dist*k;
   s+=`<line x1="${cx}" y1="${cy}" x2="${sxp}" y2="${syp}" stroke="${K.ink}" stroke-width="2" stroke-dasharray="4 3"/><circle cx="${sxp}" cy="${syp}" r="6" fill="${K.subj}"/><circle cx="${cx}" cy="${cy}" r="7" fill="${K.mag}"/>`;
   for(const [t,a] of [['N',0],['E',90],['S',180],['O',270]])s+=`<text x="${cx+Math.sin(a*D2R)*(R-12)}" y="${cy-Math.cos(a*D2R)*(R-12)+4}" text-anchor="middle" font-size="11" font-weight="800" fill="${K.card}">${t}</text>`;
-  s+='</svg>';
+  s+=`</g><path id="livept" d="M${cx-11},2 L${cx+11},2 L${cx},22 Z" fill="${K.ink}" style="display:none"/></svg>`;
   // gruppi di direzioni buone
   const good=res.filter(r=>r.frac>0.99), part=res.filter(r=>r.frac>0&&r.frac<=0.99);
   const groups=list=>{const set=new Set(list.map(r=>r.az)),out=[];for(const r of res){if(!set.has(r.az)||set.has((r.az-STEP+360)%360)&&out.length)continue;let a=r.az,b=r.az;while(set.has((b+STEP)%360)&&(b+STEP)%360!==a)b=(b+STEP)%360;out.push([a,b]);}
@@ -925,8 +925,34 @@ function drawDirs(p,res,dist,STEP){
   if(part.length){const best=[...part].sort((a,b)=>b.frac-a.frac).slice(0,3);t+=`<p class="note" style="margin:0 0 4px">Solo per una parte: ${best.map(r=>`${card16(r.az)} ${okSpan(r,p)}`).join(' · ')}.</p>`;}
   t+=`<p class="note" style="margin:0">Tu guardi verso ${card16(p.viewAz)} (${Math.round(p.viewAz)}°): ${cur.frac>0.99?'va bene per tutta la sessione':cur.frac>0?'va bene '+okSpan(cur,p):'in sight size la luce non è giusta'}. <b>Tocca uno spicchio</b> per provare quella direzione.</p>`;
   t+=`<div class="legend" style="margin-top:6px"><i style="background:${K.ok}"></i>tutta la sessione <i style="background:#8cc152"></i>più di metà <i style="background:${K.warn}"></i>meno di metà <i style="background:${K.bad}"></i>mai <i style="background:${K.mute}"></i>niente sole</div>`;
-  el.innerHTML=s+t;
+  const live=`<button class="sensor geo-only" id="livebtn">🧭 Bussola dal vivo: gira su te stesso</button><div id="livebox" style="display:none;text-align:center;margin-top:8px"><div id="livetxt" style="font-size:19px;font-weight:700"></div><div id="livesub" class="note" style="margin:2px 0 6px"></div><button class="sensor" id="liveuse" style="background:var(--ink);color:var(--onink);margin-top:4px">Analizza questa direzione</button></div>`;
+  el.innerHTML=s+live+t; window.__dirRes={res,p,STEP,cx,cy}; if(inClaudeNow()||!window.DeviceOrientationEvent)$('#livebtn').style.display='none';
+  $('#livebtn').onclick=startLive;
+  $('#liveuse').onclick=()=>{if(heading==null)return;stopLive();$('#az').value=Math.round(heading)%360;$('#az').dispatchEvent(new Event('change'));$('#go').onclick();};
+  if(liveOn)startLive();
   el.querySelectorAll('path[data-az]').forEach(pa=>pa.addEventListener('click',()=>{const az=+pa.dataset.az;$('#az').value=az;$('#az').dispatchEvent(new Event('change'));$('#go').onclick();}));
+}
+// bussola dal vivo: la rosa ruota con il telefono, in alto c'è la direzione in cui guardi
+let liveOn=false,liveRaf=0,lastBand=null;
+async function startLive(){
+  try{if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){const r=await DeviceOrientationEvent.requestPermission();if(r!=='granted'){$('#livebtn').textContent='Permesso negato: ricarica e consenti';return;}}}catch(e){}
+  if(!listening){window.addEventListener('deviceorientationabsolute',onOri,true);window.addEventListener('deviceorientation',onOri,true);listening=true;}
+  liveOn=true;$('#livebox').style.display='block';$('#livept').style.display='';$('#livebtn').textContent='Ferma la bussola';$('#livebtn').onclick=stopLive;
+  $('#livetxt').textContent='Tieni il telefono in piano…';cancelAnimationFrame(liveRaf);liveRaf=requestAnimationFrame(liveTick);
+}
+function stopLive(){liveOn=false;cancelAnimationFrame(liveRaf);const g=document.getElementById('rose');if(g)g.removeAttribute('transform');const b=$('#livebtn');if(b){b.textContent='🧭 Bussola dal vivo: gira su te stesso';b.onclick=startLive;}if($('#livebox'))$('#livebox').style.display='none';if($('#livept'))$('#livept').style.display='none';}
+function liveTick(){
+  if(!liveOn)return; const D=window.__dirRes, g=document.getElementById('rose');
+  if(!D||!g){liveOn=false;return;}
+  if(heading!=null){
+    g.setAttribute('transform',`rotate(${(-heading).toFixed(1)} ${D.cx} ${D.cy})`);
+    const r=D.res.reduce((b,x)=>Math.abs(((x.az-heading+540)%360)-180)<Math.abs(((b.az-heading+540)%360)-180)?x:b,D.res[0]);
+    const band=!r.up?'sole':r.frac>0.99?'tutta':r.frac>0?'parte':'mai';
+    $('#livetxt').innerHTML=`<span style="color:${dirCol(r)}">●</span> ${card16(heading)} ${Math.round(heading)}° · `+(band==='tutta'?'sight size per tutta la sessione':band==='parte'?'sight size solo '+okSpan(r,D.p):band==='mai'?'qui in sight size la luce non è giusta':'il sole non c\'è');
+    $('#livesub').textContent='Guarda verso il soggetto tenendo il telefono in piano davanti a te.';
+    if(band!==lastBand){if(band==='tutta'&&navigator.vibrate)navigator.vibrate(60);lastBand=band;}
+  }
+  liveRaf=requestAnimationFrame(liveTick);
 }
 function fmtDur(x){const m=Math.round(x*60);const hh=Math.floor(m/60),mm=m%60;return (hh?hh+' h ':'')+(mm?mm+' min':'').trim();}
 
@@ -943,7 +969,7 @@ function read(){
 function inClaudeNow(){return /claude\.ai|claudeusercontent/.test(location.hostname)||location.protocol==='file:';}
 function cityOn(){const C=window.CITYSTATE;return !!(C&&C.easel&&C.subject);}
 function alertBox(t){$('#out').innerHTML='<div class="card warn">'+t+'</div>';}
-$('#go').onclick=()=>{restoreMap();const p=read();if(!p)return;$('#busy').style.display='block';$('#out').innerHTML='';
+$('#go').onclick=()=>{if(liveOn){cancelAnimationFrame(liveRaf);}restoreMap();const p=read();if(!p)return;$('#busy').style.display='block';$('#out').innerHTML='';
   setTimeout(()=>{try{const r=PLAN.schedule(p),day=PLAN.ssDay(p);render(p,r,day);}catch(e){alertBox('Errore nel calcolo: '+e.message);}
   $('#busy').style.display='none';if($('#out .verdict')){$('#form').style.display='none';$('.sub').style.display='none';$('#again').style.display='flex';}window.scrollTo({top:0});},30);};
 // --- GPS e bussola (funzionano solo su un sito https, non dentro Claude)
